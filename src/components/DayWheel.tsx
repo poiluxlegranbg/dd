@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { MODULES, WHEEL_ORDER } from '../lib/modules';
 import type { DaySegment } from '../lib/data';
 import type { Route } from '../lib/modules';
@@ -35,7 +36,7 @@ export function DayWheel({ segments, score, onPick }: { segments: DaySegment[]; 
           <g
             key={id}
             className="petal"
-            style={{ color: m.color }}
+            style={{ color: m.color, '--d': i } as CSSProperties}
             role="link"
             tabIndex={0}
             aria-label={`${m.label} : ${Math.round(ratio * 100)} %, ${seg?.detail ?? ''}`}

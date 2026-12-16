@@ -25,6 +25,15 @@ export function money(n: number, currency = 'EUR', decimals = true): string {
   return f.format(n);
 }
 
+/** 12 500 → « 12,5 k€ » : pour les axes de graphique. */
+export function compactMoney(n: number, currency = 'EUR'): string {
+  try {
+    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(n);
+  } catch {
+    return money(n, currency, false);
+  }
+}
+
 export function liters(ml: number): string {
   return `${nf.format(Math.round(ml / 100) / 10)} L`;
 }

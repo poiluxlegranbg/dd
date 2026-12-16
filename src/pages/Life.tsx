@@ -1,11 +1,13 @@
 import { useState, type CSSProperties } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, FolderKanban, Minus, NotebookPen, Pencil, Plus, Target, Trash2, Wallet } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, FolderKanban, Minus, NotebookPen, Pencil, Plus, Target, Trash2, TrendingUp, Wallet } from 'lucide-react';
 import { useApp } from '../app-context';
-import { GoalForm, ProjectForm, TxForm } from '../components/forms';
-import { MoodPicker, MOOD_ICONS } from '../components/mood';
+import { CapitalForm, GoalForm, ProjectForm, TxForm } from '../components/forms';
+import { LineChart } from '../components/LineChart';
+import { SpendBreakdown } from '../components/Spend';
 import { Kpis, PageHead } from '../components/PageHead';
 import { Bars, Empty, Progress, Segmented } from '../components/ui';
 import {
+  capitalSeries,
   getDay,
   getGoals,
   getMonthTx,
@@ -17,72 +19,49 @@ import {
   setGoals,
   setProjects,
   uid,
-  updateDay,
   useDocs,
 } from '../lib/data';
 import { addMonths, daysInMonth, diffDays, lastDays, monthLabel, monthOf, relativeDay, shortDate, todayKey } from '../lib/date';
-import { money, num, pct } from '../lib/format';
-import { GOAL_CAT_LABEL, MOODS, PROJECT_STATUS, PROJECT_STATUS_LABEL } from '../lib/labels';
+import { compactMoney, money, num, pct } from '../lib/format';
+import { GOAL_CAT_LABEL, PROJECT_STATUS, PROJECT_STATUS_LABEL } from '../lib/labels';
 import type { Project, ProjectStatus, Transaction } from '../lib/types';
-import { bumpGoal, goalStep, JournalText } from '../widgets/Widgets';
+import { bumpGoal, capitalPoints, goalStep, JournalText } from '../widgets/Widgets';
 
 const style = (c: string) => ({ '--mc': c }) as CSSProperties;
 
-/* ================= Humeur & journal ================= */
+/* ================= Ma journée ================= */
 export function JournalPage() {
   const { date, today, setDate } = useApp();
   const docs = useDocs();
-  const day = getDay(docs, date);
   const end = date > today ? today : date;
-  const days = lastDays(end, 30);
-  const moods = days.map((k) => {
-    const m = getDay(docs, k).mood || 0;
-    return { key: k, label: String(Number(k.slice(8))), value: m, tip: `${relativeDay(k, today)} · ${m ? MOODS[m - 1].label : 'non notée'}`, current: k === date };
-  });
-  const noted = moods.filter((m) => m.value);
-  const avg = noted.length ? noted.reduce((a, b) => a + b.value, 0) / noted.length : 0;
+  const days = lastDays(end, 60);
   const entries = [...days].reverse().filter((k) => getDay(docs, k).journal);
+  const last30 = lastDays(end, 30).filter((k) => getDay(docs, k).journal).length;
 
   return (
     <div className="page" style={style('var(--c-journal)')}>
-      <PageHead id="journal" sub="Comment tu te sens, et ce que tu veux garder de ta journée." dated />
-      <div className="cols">
-        <section className="card wide">
-          <h2 className="card-title">Humeur · {relativeDay(date, today).toLowerCase()}</h2>
-          <MoodPicker value={day.mood} onChange={(v) => updateDay(date, (d) => ({ ...d, mood: v }))} />
-          <h3 className="sub-title">Note du jour</h3>
-          <JournalText key={date} date={date} rows={6} />
-          <p className="muted small">Enregistré automatiquement.</p>
-        </section>
-        <section className="card">
-          <h2 className="card-title">30 derniers jours</h2>
-          <p className="stat">
-            <b className="big">{avg ? num(avg) : '–'}</b> <span className="muted">/ 5 en moyenne</span>
-          </p>
-          <Bars data={moods} color="var(--c-journal)" max={5} height={90} />
-          <p className="muted small">{noted.length} jours notés sur 30</p>
-        </section>
-      </div>
+      <PageHead id="journal" sub="Une phrase pour résumer ta journée, et le plaisir de relire les précédentes." dated />
       <section className="card">
-        <h2 className="card-title">Mes notes</h2>
+        <h2 className="card-title">{relativeDay(date, today)}</h2>
+        <JournalText key={date} date={date} rows={5} />
+        <p className="muted small">Enregistré automatiquement · {last30} jour{last30 > 1 ? 's' : ''} écrit{last30 > 1 ? 's' : ''} sur les 30 derniers.</p>
+      </section>
+      <section className="card">
+        <h2 className="card-title">Mes journées</h2>
         {entries.length ? (
           <ul className="journal-list">
-            {entries.map((k) => {
-              const d = getDay(docs, k);
-              const Icon = d.mood ? MOOD_ICONS[d.mood] : NotebookPen;
-              return (
-                <li key={k}>
-                  <button type="button" onClick={() => setDate(k)}>
-                    <Icon aria-hidden="true" className="j-ico" />
-                    <span className="j-date">{relativeDay(k, today)}</span>
-                    <span className="j-text">{d.journal}</span>
-                  </button>
-                </li>
-              );
-            })}
+            {entries.map((k) => (
+              <li key={k}>
+                <button type="button" onClick={() => setDate(k)} aria-current={k === date ? 'date' : undefined}>
+                  <NotebookPen aria-hidden="true" className="j-ico" />
+                  <span className="j-date">{relativeDay(k, today)}</span>
+                  <span className="j-text">{getDay(docs, k).journal}</span>
+                </button>
+              </li>
+            ))}
           </ul>
         ) : (
-          <Empty icon={NotebookPen} color="var(--c-journal)" title="Pas encore de note" text="Quelques mots chaque soir suffisent." />
+          <Empty icon={NotebookPen} color="var(--c-journal)" title="Pas encore de journée écrite" text="Une phrase chaque soir suffit." />
         )}
       </section>
     </div>
@@ -224,10 +203,15 @@ export function MoneyPage() {
   });
   const byDate = new Map<string, Transaction[]>();
   for (const x of [...list].sort((a, b) => b.date.localeCompare(a.date))) byDate.set(x.date, [...(byDate.get(x.date) || []), x]);
+  const series = capitalSeries(docs, todayKey(), 12);
+  const capital = series.length ? series[series.length - 1].value : 0;
+  const yearAgo = series.length > 1 ? series[0].value : capital;
+  const m = (v: number) => money(v, s.currency, false);
+  const saved = t.income > 0 ? (t.income - t.expense) / t.income : 0;
 
   return (
     <div className="page" style={style('var(--c-money)')}>
-      <PageHead id="money" sub="Où va ton argent, et ce qu'il reste pour finir le mois.">
+      <PageHead id="money" sub="Ton capital qui évolue, et ce que tu gagnes et dépenses chaque mois.">
         <button type="button" className="btn ghost" onClick={() => openSheet((c) => <TxForm kind="income" onClose={c} />)}>
           <Plus /> Revenu
         </button>
@@ -235,6 +219,40 @@ export function MoneyPage() {
           <Plus /> Dépense
         </button>
       </PageHead>
+      <section className="card">
+        <div className="card-head">
+          <h2 className="card-title">Mon capital</h2>
+          <button type="button" className="btn ghost small" onClick={() => openSheet((c) => <CapitalForm onClose={c} />)}>
+            <Pencil /> {s.capitalStartDate ? 'Point de départ' : 'Renseigner'}
+          </button>
+        </div>
+        {s.capitalStartDate ? (
+          <>
+            <p className="stat">
+              <b className="big">{m(capital)}</b>
+              <span className="muted">
+                {series.length > 1 ? `${capital - yearAgo >= 0 ? '+' : '−'}${m(Math.abs(capital - yearAgo))} depuis ${series[0].date === s.capitalStartDate ? 'le départ' : `fin ${monthLabel(series[0].month).toLowerCase()}`}` : ''}
+              </span>
+            </p>
+            <LineChart data={capitalPoints(series, s.currency)} color="var(--c-money)" height={200} format={(v) => compactMoney(v, s.currency)} label="Évolution de mon capital" />
+            <p className="muted small">
+              Départ : {m(s.capitalStart)} le {shortDate(s.capitalStartDate)}. La courbe suit tes revenus et tes dépenses notés.
+            </p>
+          </>
+        ) : (
+          <Empty
+            icon={TrendingUp}
+            color="var(--c-money)"
+            title="Suis l'évolution de ton capital"
+            text="Indique ce que tu possèdes aujourd'hui (comptes + épargne) : chaque revenu et chaque dépense feront évoluer la courbe."
+            action={
+              <button type="button" className="btn soft" onClick={() => openSheet((c) => <CapitalForm onClose={c} />)}>
+                <Plus /> Capital de départ
+              </button>
+            }
+          />
+        )}
+      </section>
       <div className="datenav">
         <button type="button" className="icon-btn" onClick={() => setMonth(addMonths(month, -1))} aria-label="Mois précédent">
           <ChevronLeft />
@@ -246,11 +264,29 @@ export function MoneyPage() {
           <ChevronRight />
         </button>
       </div>
+      <section className="card">
+        <h2 className="card-title">Focus du mois</h2>
+        <div className="mf-big">
+          <div>
+            <span className="label">Gagné</span>
+            <b className="big pos">{m(t.income)}</b>
+          </div>
+          <div>
+            <span className="label">Dépensé</span>
+            <b className="big">{m(t.expense)}</b>
+          </div>
+          <div>
+            <span className="label">{t.balance >= 0 ? 'Mis de côté' : 'Dépassement'}</span>
+            <b className={t.balance >= 0 ? 'big' : 'big neg'}>{m(Math.abs(t.balance))}</b>
+            {t.income > 0 ? <small className="muted">{Math.round(saved * 100)} % de tes revenus</small> : null}
+          </div>
+        </div>
+        <SpendBreakdown list={list} currency={s.currency} />
+      </section>
       <Kpis
         items={[
           { label: 'Reste du budget', value: money(s.monthlyBudget - t.expense, s.currency, false), note: `sur ${money(s.monthlyBudget, s.currency, false)}` },
           { label: 'Dépenses', value: money(t.expense, s.currency, false), note: prev.expense ? `${t.expense >= prev.expense ? '+' : ''}${money(t.expense - prev.expense, s.currency, false)} vs mois dernier` : undefined },
-          { label: 'Revenus', value: money(t.income, s.currency, false) },
           { label: 'Solde', value: money(t.balance, s.currency, false), note: nDays ? `${money(t.expense / nDays, s.currency, false)} / jour dépensés` : undefined },
         ]}
       />

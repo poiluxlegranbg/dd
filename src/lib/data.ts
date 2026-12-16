@@ -7,12 +7,16 @@ import type {
   Habit,
   ModuleId,
   MonthKey,
+  Macros,
   Project,
+  SavedMeal,
+  SessionPlan,
   Settings,
+  SportProgram,
   Transaction,
   WidgetPref,
 } from './types';
-import { addDays, lastDays, monthOf, nowTime, sleepHours, startOfWeek, todayKey, weekday } from './date';
+import { addDays, addMonths, daysInMonth, lastDays, monthOf, nowTime, sleepHours, startOfWeek, todayKey, weekday } from './date';
 import { clamp01, hours, liters } from './format';
 
 /* ------------------------------------------------------------------ */
@@ -24,16 +28,24 @@ export const ALL_WIDGETS: ModuleId[] = ['habits', 'water', 'sleep', 'sport', 'fo
 export const DEFAULT_SETTINGS: Settings = {
   name: '',
   waterGoal: 2000,
-  glassSize: 250,
+  glassSize: 400,
+  bottleSize: 1000,
   sleepGoal: 8,
   bedtime: '23:00',
   sportDailyGoal: 30,
   sportWeeklyGoal: 150,
-  kcalGoal: 0,
+  kcalGoal: 2200,
+  proteinGoal: 140,
+  carbsGoal: 250,
+  fatGoal: 70,
   fruitVegGoal: 5,
   monthlyBudget: 1500,
   currency: 'EUR',
+  capitalStart: 0,
+  capitalStartDate: '',
   theme: 'auto',
+  backdrop: 'aurore',
+  motion: true,
   widgets: ALL_WIDGETS.map((id) => ({ id, visible: true })),
 };
 
@@ -44,6 +56,75 @@ export const STARTER_HABITS: Habit[] = [
   { id: 'h-ecrans', name: "Pas d'écran au lit", days: [0, 1, 2, 3, 4, 5, 6], target: 1, createdAt: '2026-01-01' },
   { id: 'h-etirements', name: 'Étirements', days: [0, 2, 4], target: 1, createdAt: '2026-01-01' },
 ];
+
+/** Programme d'exemple (affiché tant que la personne n'a pas enregistré le sien). */
+export const STARTER_PROGRAM: SportProgram = {
+  sessions: [
+    {
+      id: 's-push',
+      name: 'Pectoraux, épaules & triceps',
+      short: 'Push',
+      muscles: ['pecs', 'epaules', 'triceps'],
+      exercises: [
+        { id: 'e1', name: 'Développé couché', sets: 4, reps: '8-10' },
+        { id: 'e2', name: 'Développé incliné haltères', sets: 3, reps: '10' },
+        { id: 'e3', name: 'Développé militaire', sets: 3, reps: '10' },
+        { id: 'e4', name: 'Dips', sets: 3, reps: 'max' },
+        { id: 'e5', name: 'Extension triceps à la poulie', sets: 3, reps: '12' },
+      ],
+    },
+    {
+      id: 's-pull',
+      name: 'Dos & biceps',
+      short: 'Pull',
+      muscles: ['dos', 'trapezes', 'biceps', 'avant-bras'],
+      exercises: [
+        { id: 'e6', name: 'Tractions', sets: 4, reps: 'max' },
+        { id: 'e7', name: 'Rowing barre', sets: 4, reps: '8-10' },
+        { id: 'e8', name: 'Tirage vertical', sets: 3, reps: '10' },
+        { id: 'e9', name: 'Curl biceps', sets: 3, reps: '12' },
+        { id: 'e10', name: 'Curl marteau', sets: 3, reps: '12' },
+      ],
+    },
+    {
+      id: 's-legs',
+      name: 'Jambes & fessiers',
+      short: 'Jambes',
+      muscles: ['quadriceps', 'ischios', 'fessiers', 'mollets'],
+      exercises: [
+        { id: 'e11', name: 'Squat', sets: 4, reps: '8' },
+        { id: 'e12', name: 'Presse à cuisses', sets: 3, reps: '12' },
+        { id: 'e13', name: 'Fentes marchées', sets: 3, reps: '10 / jambe' },
+        { id: 'e14', name: 'Leg curl', sets: 3, reps: '12' },
+        { id: 'e15', name: 'Mollets debout', sets: 4, reps: '15' },
+      ],
+    },
+    {
+      id: 's-core',
+      name: 'Abdos & gainage',
+      short: 'Abdos',
+      muscles: ['abdos', 'obliques', 'lombaires'],
+      exercises: [
+        { id: 'e16', name: 'Crunch', sets: 3, reps: '20' },
+        { id: 'e17', name: 'Gainage', sets: 3, reps: '45 s' },
+        { id: 'e18', name: 'Russian twist', sets: 3, reps: '20' },
+        { id: 'e19', name: 'Superman', sets: 3, reps: '15' },
+      ],
+    },
+    {
+      id: 's-run',
+      name: 'Course à pied',
+      short: 'Course',
+      muscles: ['quadriceps', 'ischios', 'mollets', 'fessiers'],
+      exercises: [
+        { id: 'e20', name: 'Échauffement', reps: '10 min' },
+        { id: 'e21', name: 'Footing', reps: '5 km' },
+        { id: 'e22', name: 'Étirements', reps: '10 min' },
+      ],
+    },
+  ],
+  week: ['s-push', 's-pull', null, 's-legs', 's-core', 's-run', null],
+};
 
 export const EMPTY_DAY: DayLog = { water: [], habits: {}, meals: [], fruitVeg: 0, workouts: [] };
 
@@ -60,7 +141,12 @@ export function useSync() {
 }
 
 export function getSettings(docs: Docs): Settings {
-  const s = (docs.settings as Partial<Settings>) || {};
+  const s = { ...((docs.settings as Partial<Settings> & { v?: number }) || {}) };
+  if (!s.v || s.v < 2) {
+    // version 1 : verre de 250 ml et calories non suivies par défaut → nouvelles valeurs
+    if (s.glassSize === 250) delete s.glassSize;
+    if (!s.kcalGoal) delete s.kcalGoal;
+  }
   const merged = { ...DEFAULT_SETTINGS, ...s };
   // widgets : on garde l'ordre choisi et on ajoute ceux qui manqueraient
   const known = (s.widgets || []).filter((w): w is WidgetPref => !!w && ALL_WIDGETS.includes(w.id));
@@ -100,6 +186,17 @@ export function getMonthTx(docs: Docs, month: MonthKey): Transaction[] {
   return (docs['money-' + month] as Transaction[]) || [];
 }
 
+export function getProgram(docs: Docs): SportProgram {
+  const p = docs.program as SportProgram | undefined;
+  return p && Array.isArray(p.sessions) && Array.isArray(p.week) ? p : STARTER_PROGRAM;
+}
+
+export const isStarterProgram = (docs: Docs) => !docs.program;
+
+export function getMealLibrary(docs: Docs): SavedMeal[] {
+  return (docs.mealLibrary as SavedMeal[]) || [];
+}
+
 /* ------------------------------------------------------------------ */
 /* Écriture                                                            */
 /* ------------------------------------------------------------------ */
@@ -108,7 +205,38 @@ export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toS
 
 export function updateSettings(patch: Partial<Settings>) {
   const cur = getSettings(store.getDocs());
-  store.set('settings', { ...cur, ...patch });
+  store.set('settings', { ...cur, ...patch, v: 2 });
+}
+
+export function setProgram(p: SportProgram) {
+  store.set('program', p);
+}
+
+export function setMealLibrary(list: SavedMeal[]) {
+  store.set('mealLibrary', list);
+}
+
+/** Coche / décoche la séance du programme prévue ce jour-là. */
+export function toggleTraining(date: DateKey, sessionId: string) {
+  updateDay(date, (d) => {
+    const same = d.training?.sessionId === sessionId;
+    const done = !(same && d.training!.done);
+    return { ...d, training: { sessionId, done, ex: same ? d.training!.ex : undefined } };
+  });
+}
+
+/** Coche un exercice de la séance ; tous cochés = séance faite. */
+export function toggleExercise(date: DateKey, session: SessionPlan, exId: string) {
+  updateDay(date, (d) => {
+    const same = d.training?.sessionId === session.id;
+    // séance validée d'un bloc : tous ses exercices comptent comme cochés
+    const cur = same ? (d.training!.done ? session.exercises.map((x) => x.id) : d.training!.ex || []) : [];
+    const ex = cur.includes(exId) ? cur.filter((x) => x !== exId) : [...cur, exId];
+    const all = session.exercises.length > 0 && session.exercises.every((x) => ex.includes(x.id));
+    const wasAll = session.exercises.length > 0 && session.exercises.every((x) => cur.includes(x.id));
+    const done = all ? true : wasAll ? false : same ? d.training!.done : false;
+    return { ...d, training: { sessionId: session.id, done, ex } };
+  });
 }
 
 export function setHabits(list: Habit[]) {
@@ -206,11 +334,66 @@ export function weekSport(docs: Docs, date: DateKey) {
   return { minutes, sessions };
 }
 
+export function macroTotals(day: DayLog): Required<Macros> {
+  const t = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  for (const m of day.meals) {
+    t.kcal += m.kcal || 0;
+    t.protein += m.protein || 0;
+    t.carbs += m.carbs || 0;
+    t.fat += m.fat || 0;
+  }
+  return t;
+}
+
 export function foodScore(day: DayLog, s: Settings): number {
-  const fv = clamp01(day.fruitVeg / Math.max(1, s.fruitVegGoal));
-  const main = day.meals.filter((m) => m.type !== 'snack').length;
-  const meals = clamp01(main / 3);
-  return (fv + meals) / 2;
+  const t = macroTotals(day);
+  return (clamp01(t.kcal / Math.max(1, s.kcalGoal)) + clamp01(t.protein / Math.max(1, s.proteinGoal))) / 2;
+}
+
+/* ---------- Programme sportif ---------- */
+export function sessionFor(program: SportProgram, date: DateKey): SessionPlan | null {
+  const id = program.week[weekday(date)];
+  return (id && program.sessions.find((x) => x.id === id)) || null;
+}
+
+export type TrainingState = 'done' | 'missed' | 'todo' | 'future' | 'rest';
+
+export function trainingState(docs: Docs, date: DateKey, today: DateKey): { session: SessionPlan | null; state: TrainingState } {
+  const day = getDay(docs, date);
+  const program = getProgram(docs);
+  let session = sessionFor(program, date);
+  // une séance faite reste affichée même si le programme a changé depuis
+  if (day.training?.done) {
+    session = program.sessions.find((x) => x.id === day.training!.sessionId) || session;
+    return { session, state: 'done' };
+  }
+  if (!session) return { session: null, state: 'rest' };
+  if (date < today) return { session, state: 'missed' };
+  if (date === today) return { session, state: 'todo' };
+  return { session, state: 'future' };
+}
+
+/* ---------- Capital ---------- */
+/** Capital à la fin de chaque mois, depuis la date de départ (au plus `months` mois). */
+export function capitalSeries(docs: Docs, today: DateKey, months = 12) {
+  const s = getSettings(docs);
+  if (!s.capitalStartDate) return [];
+  const start = s.capitalStartDate;
+  const startMonth = monthOf(start);
+  const endMonth = monthOf(today);
+  const out: { month: MonthKey; date: DateKey; value: number }[] = [];
+  let value = s.capitalStart;
+  out.push({ month: startMonth, date: start, value });
+  for (let m = startMonth; m <= endMonth; m = addMonths(m, 1)) {
+    for (const t of getMonthTx(docs, m)) {
+      if (t.date < start || t.date > today) continue;
+      value += t.kind === 'income' ? t.amount : -t.amount;
+    }
+    const last = m === endMonth ? today : `${m}-${String(daysInMonth(m)).padStart(2, '0')}`;
+    out.push({ month: m, date: last, value: Math.round(value * 100) / 100 });
+    if (out.length > 400) break;
+  }
+  return out.slice(-(months + 1));
 }
 
 export type DaySegment = { id: ModuleId; label: string; ratio: number; detail: string; counted: boolean };
@@ -223,12 +406,16 @@ export function daySegments(docs: Docs, date: DateKey): { segments: DaySegment[]
   const water = waterTotal(day);
   const sleep = sleepOf(day);
   const sport = sportMinutes(day);
+  const tr = trainingState(docs, date, date);
+  const macros = macroTotals(day);
+  const sportRatio = tr.state === 'done' ? 1 : clamp01(sport / Math.max(1, s.sportDailyGoal));
+  const sportDetail = tr.session ? `${tr.session.short || tr.session.name} · ${tr.state === 'done' ? 'faite' : 'à faire'}` : sport ? `${sport} min` : 'repos';
   const segments: DaySegment[] = [
     { id: 'habits', label: 'Habitudes', ratio: hp.total ? hp.ratio : 0, detail: hp.total ? `${hp.done} sur ${hp.total}` : 'rien de prévu', counted: hp.total > 0 },
     { id: 'water', label: 'Hydratation', ratio: clamp01(water / s.waterGoal), detail: `${liters(water)} sur ${liters(s.waterGoal)}`, counted: true },
-    { id: 'sport', label: 'Sport', ratio: clamp01(sport / Math.max(1, s.sportDailyGoal)), detail: `${sport} min sur ${s.sportDailyGoal}`, counted: true },
+    { id: 'sport', label: 'Sport', ratio: sportRatio, detail: sportDetail, counted: !!tr.session || sport > 0 },
     { id: 'sleep', label: 'Sommeil', ratio: clamp01(sleep / s.sleepGoal), detail: sleep ? `${hours(sleep)} sur ${hours(s.sleepGoal)}` : 'nuit non notée', counted: true },
-    { id: 'food', label: 'Alimentation', ratio: foodScore(day, s), detail: `${day.fruitVeg}/${s.fruitVegGoal} fruits & légumes`, counted: true },
+    { id: 'food', label: 'Alimentation', ratio: foodScore(day, s), detail: `${Math.round(macros.kcal)} / ${s.kcalGoal} kcal`, counted: true },
   ];
   const counted = segments.filter((x) => x.counted);
   const score = counted.reduce((a, x) => a + x.ratio, 0) / Math.max(1, counted.length);

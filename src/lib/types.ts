@@ -19,20 +19,29 @@ export type ModuleId =
 export type WidgetPref = { id: ModuleId; visible: boolean };
 
 export type Theme = 'auto' | 'light' | 'dark';
+export type Backdrop = 'aurore' | 'lagon' | 'couchant' | 'minuit' | 'heure';
 
 export interface Settings {
   name: string;
   waterGoal: number; // ml par jour
-  glassSize: number; // ml
+  glassSize: number; // ml (verre)
+  bottleSize: number; // ml (gourde)
   sleepGoal: number; // heures
   bedtime: string; // 'HH:MM' heure de coucher visée
   sportDailyGoal: number; // minutes par jour
   sportWeeklyGoal: number; // minutes par semaine
-  kcalGoal: number; // 0 = pas de suivi des calories
-  fruitVegGoal: number; // portions par jour
+  kcalGoal: number;
+  proteinGoal: number; // g par jour
+  carbsGoal: number; // g par jour
+  fatGoal: number; // g par jour
+  fruitVegGoal: number; // portions par jour (ancien suivi, conservé)
   monthlyBudget: number;
   currency: string; // code ISO, ex. 'EUR'
+  capitalStart: number; // capital à la date de départ
+  capitalStartDate: DateKey | ''; // '' = pas encore renseigné
   theme: Theme;
+  backdrop: Backdrop;
+  motion: boolean; // animations du fond
   widgets: WidgetPref[];
 }
 
@@ -48,12 +57,62 @@ export interface Habit {
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type MealQuality = 'healthy' | 'balanced' | 'treat';
 
-export interface Meal {
+export interface Macros {
+  kcal?: number;
+  protein?: number; // g
+  carbs?: number; // g
+  fat?: number; // g
+}
+
+export interface Meal extends Macros {
   id: string;
   type: MealType;
   name: string;
-  kcal?: number;
-  quality: MealQuality;
+  quality?: MealQuality;
+}
+
+/** Repas pré-écrit, réutilisable en un geste. */
+export interface SavedMeal extends Macros {
+  id: string;
+  name: string;
+  type?: MealType;
+}
+
+export type MuscleId =
+  | 'pecs'
+  | 'epaules'
+  | 'biceps'
+  | 'triceps'
+  | 'avant-bras'
+  | 'abdos'
+  | 'obliques'
+  | 'dos'
+  | 'trapezes'
+  | 'lombaires'
+  | 'fessiers'
+  | 'quadriceps'
+  | 'ischios'
+  | 'mollets';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  sets?: number;
+  reps?: string; // '8-10', '30 s', '5 km'…
+}
+
+/** Une séance type du programme. */
+export interface SessionPlan {
+  id: string;
+  name: string;
+  short?: string; // nom court pour la vue semaine
+  muscles: MuscleId[];
+  exercises: Exercise[];
+}
+
+export interface SportProgram {
+  sessions: SessionPlan[];
+  week: (string | null)[]; // 7 jours (lundi → dimanche) : id de séance ou null = repos
 }
 
 export interface Workout {
@@ -68,7 +127,7 @@ export interface Workout {
 export interface SleepLog {
   bed: string; // 'HH:MM' heure de coucher (la veille au soir)
   wake: string; // 'HH:MM' heure de réveil
-  quality: number; // 1 à 5
+  quality: number; // 1 à 5 (mauvais = 2, moyen = 3, bon = 4)
   note?: string;
 }
 
@@ -84,7 +143,8 @@ export interface DayLog {
   fruitVeg: number;
   workouts: Workout[];
   sleep?: SleepLog; // la nuit qui se termine le matin de ce jour
-  mood?: number; // 1 à 5
+  training?: { sessionId: string; done: boolean; ex?: string[] }; // séance du programme (faite ?) et exercices cochés
+  mood?: number; // ancien suivi de l'humeur (1 à 5), conservé mais plus affiché
   journal?: string;
   weight?: number; // kg
 }

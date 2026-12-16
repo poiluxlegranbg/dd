@@ -98,6 +98,12 @@ export function dowShort(key: DateKey): string {
   return fmtDow.format(fromKey(key)).replace('.', '');
 }
 
+const fmtMonthShort = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
+/** « janv. », « févr. »… */
+export function shortMonth(month: MonthKey): string {
+  return fmtMonthShort.format(fromKey(`${month}-01`));
+}
+
 export function monthLabel(month: MonthKey): string {
   const s = fmtMonth.format(fromKey(`${month}-01`));
   return s.charAt(0).toUpperCase() + s.slice(1);

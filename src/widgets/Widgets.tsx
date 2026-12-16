@@ -1,36 +1,44 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check, ChevronRight, Flame, Plus, Undo2 } from 'lucide-react';
+import { Check, ChevronRight, Flame, Plus, TrendingUp, Undo2, X } from 'lucide-react';
 import { useApp } from '../app-context';
-import { Bars, Chip, Progress, Ring, Stepper } from '../components/ui';
-import { MoodPicker } from '../components/mood';
-import { GoalForm, HabitForm, MealForm, ProjectForm, SleepForm, TxForm, WorkoutForm } from '../components/forms';
+import { Chip, Progress, Ring, Segmented } from '../components/ui';
+import { Body } from '../components/Body';
+import { BottleIcon, GlassIcon, WaterDrop } from '../components/WaterDrop';
+import { SleepTimeline } from '../components/SleepTimeline';
+import { LineChart, type LinePoint } from '../components/LineChart';
+import { SpendBreakdown } from '../components/Spend';
+import { CapitalForm, GoalForm, HabitForm, MealForm, ProjectForm, TxForm, WorkoutForm } from '../components/forms';
 import {
   addWater,
+  capitalSeries,
   getDay,
   getGoals,
   getHabits,
   getMonthTx,
+  getProgram,
   getProjects,
   getSettings,
   goalProgress,
   habitStreak,
   habitsForDay,
-  kcalTotal,
+  macroTotals,
   moneyTotals,
   projectProgress,
+  sessionFor,
   setGoals,
   setProjects,
   sleepOf,
-  sportMinutes,
   toggleHabit,
+  toggleTraining,
+  trainingState,
   updateDay,
   useDocs,
   waterTotal,
-  weekSport,
+  type TrainingState,
 } from '../lib/data';
-import { addDays, daysInMonth, DOW_LETTERS, lastDays, monthOf, relativeDay, shortDate, startOfWeek, todayKey, weekday } from '../lib/date';
-import { clamp01, hours, int, liters, money, num } from '../lib/format';
-import { MEAL_TYPES } from '../lib/labels';
+import { addDays, DOW_SHORT, dowShort, lastDays, minToTime, monthLabel, monthOf, relativeDay, shortDate, shortMonth, startOfWeek, timeToMin, todayKey } from '../lib/date';
+import { hours, int, liters, money, num } from '../lib/format';
+import { MACROS, SLEEP_Q3, sleepQ3 } from '../lib/labels';
 import { MODULES } from '../lib/modules';
 import type { Goal, Habit, ModuleId } from '../lib/types';
 
@@ -119,102 +127,269 @@ function HabitsWidget() {
   );
 }
 
-function WaterWidget() {
-  const { date, toast } = useApp();
+/* ---------- Hydratation : la goutte ---------- */
+export const vol = (ml: number) => (ml >= 1000 ? liters(ml) : `${ml} ml`);
+
+export function WaterPour({ date }: { date: string }) {
+  const { toast } = useApp();
   const docs = useDocs();
   const s = getSettings(docs);
   const day = getDay(docs, date);
   const total = waterTotal(day);
-  const ratio = total / s.waterGoal;
+  const [splash, setSplash] = useState(0);
   const add = (ml: number) => {
     addWater(date, ml);
+    setSplash((n) => n + 1);
     if (total < s.waterGoal && total + ml >= s.waterGoal) toast('Objectif hydratation atteint !');
   };
   const undo = () => updateDay(date, (d) => ({ ...d, water: d.water.slice(0, -1) }));
   return (
-    <WidgetCard id="water" aside={<span className="w-count">{Math.round(ratio * 100)} %</span>}>
+    <div className="water-box">
       <div className="water">
-        <Ring value={ratio} color="var(--c-water)" size={112} stroke={12}>
-          <b className="ring-big">{liters(total)}</b>
-          <small>sur {liters(s.waterGoal)}</small>
-        </Ring>
-        <div className="water-btns">
-          <button type="button" className="btn soft" onClick={() => add(s.glassSize)}>
-            <Plus /> {s.glassSize} ml
+        <div className="drop-wrap">
+          <WaterDrop total={total} goal={s.waterGoal} />
+          {splash ? <span key={splash} className="drop-splash" aria-hidden="true" /> : null}
+        </div>
+        <div className="water-side">
+          <button type="button" className="pour" onClick={() => add(s.bottleSize)}>
+            <BottleIcon />
+            <span>
+              <b>Gourde</b>
+              <small>{vol(s.bottleSize)}</small>
+            </span>
+            <Plus className="pour-plus" aria-hidden="true" />
           </button>
-          <button type="button" className="btn soft" onClick={() => add(500)}>
-            <Plus /> 500 ml
+          <button type="button" className="pour" onClick={() => add(s.glassSize)}>
+            <GlassIcon />
+            <span>
+              <b>Verre</b>
+              <small>{vol(s.glassSize)}</small>
+            </span>
+            <Plus className="pour-plus" aria-hidden="true" />
           </button>
           <button type="button" className="btn ghost small" onClick={undo} disabled={!day.water.length}>
             <Undo2 /> Retirer le dernier
           </button>
         </div>
       </div>
-      <p className="muted small">{day.water.length ? `${day.water.length} prises · dernière à ${day.water[day.water.length - 1].t}` : 'Pas encore bu aujourd’hui.'}</p>
+    </div>
+  );
+}
+
+function WaterWidget() {
+  const { date } = useApp();
+  const docs = useDocs();
+  const s = getSettings(docs);
+  const day = getDay(docs, date);
+  const total = waterTotal(day);
+  const left = s.waterGoal - total;
+  return (
+    <WidgetCard id="water" aside={<span className="w-count">objectif {liters(s.waterGoal)}</span>}>
+      <WaterPour date={date} />
+      <p className="muted small">
+        {left > 0 ? `Encore ${liters(left)} pour atteindre l'objectif.` : 'Objectif atteint, bravo !'}
+        {day.water.length ? ` Dernière prise à ${day.water[day.water.length - 1].t}.` : ''}
+      </p>
     </WidgetCard>
+  );
+}
+
+/* ---------- Sommeil : la frise ---------- */
+export function QualityPick({ value, onChange }: { value: number; onChange: (q: number) => void }) {
+  return (
+    <div className="q3" role="radiogroup" aria-label="Qualité du sommeil">
+      {SLEEP_Q3.map((q) => (
+        <button type="button" key={q.value} role="radio" aria-checked={value === q.value} className={`q-${q.value}${value === q.value ? ' on' : ''}`} onClick={() => onChange(q.value)}>
+          {q.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SleepNight({ date }: { date: string }) {
+  const docs = useDocs();
+  const s = getSettings(docs);
+  const day = getDay(docs, date);
+  const cur = day.sleep;
+  const defBed = s.bedtime || '23:00';
+  const defWake = minToTime(timeToMin(defBed) + s.sleepGoal * 60);
+  const bed = cur?.bed || defBed;
+  const wake = cur?.wake || defWake;
+  const h = cur ? sleepOf(day) : 0;
+  const save = (b: string, w: string) => updateDay(date, (d) => ({ ...d, sleep: { quality: 3, ...d.sleep, bed: b, wake: w } }));
+  const setQ = (q: number) => updateDay(date, (d) => ({ ...d, sleep: { bed, wake, ...d.sleep, quality: q } }));
+  return (
+    <div className="night">
+      <SleepTimeline bed={bed} wake={wake} ghost={!cur} onChange={save} />
+      <div className="night-foot">
+        <p className="night-h">
+          <b className="big">{cur ? hours(h) : '–'}</b>
+          <span className="muted small">{cur ? (h >= s.sleepGoal ? 'de sommeil · objectif atteint' : `de sommeil · objectif ${hours(s.sleepGoal)}`) : 'Glisse la lune et le soleil'}</span>
+        </p>
+        <QualityPick value={cur ? sleepQ3(cur.quality) : 0} onChange={setQ} />
+      </div>
+    </div>
   );
 }
 
 function SleepWidget() {
-  const { date, openSheet } = useApp();
+  const { date } = useApp();
   const docs = useDocs();
-  const s = getSettings(docs);
-  const day = getDay(docs, date);
-  const h = sleepOf(day);
-  const week = lastDays(date, 7).map((k) => ({
-    key: k,
-    label: DOW_LETTERS[weekday(k)],
-    value: sleepOf(getDay(docs, k)),
-    tip: `${relativeDay(k)} · ${sleepOf(getDay(docs, k)) ? hours(sleepOf(getDay(docs, k))) : 'non notée'}`,
-    current: k === date,
-  }));
-  const noted = week.filter((w) => w.value > 0);
-  const avg = noted.length ? noted.reduce((a, b) => a + b.value, 0) / noted.length : 0;
+  const noted = lastDays(date, 7)
+    .map((k) => sleepOf(getDay(docs, k)))
+    .filter((v) => v > 0);
+  const avg = noted.length ? noted.reduce((a, b) => a + b, 0) / noted.length : 0;
   return (
-    <WidgetCard id="sleep" aside={avg ? <span className="w-count">moy. {hours(avg)}</span> : null}>
-      {day.sleep ? (
-        <button type="button" className="sleep-now" onClick={() => openSheet((c) => <SleepForm date={date} onClose={c} />)}>
-          <b className="big">{hours(h)}</b>
-          <span className="muted small">
-            {day.sleep.bed} → {day.sleep.wake} · qualité {day.sleep.quality}/5
-          </span>
-        </button>
-      ) : (
-        <button type="button" className="btn soft" onClick={() => openSheet((c) => <SleepForm date={date} onClose={c} />)}>
-          <Plus /> Noter ma nuit
-        </button>
-      )}
-      <Bars data={week} color="var(--c-sleep)" goal={s.sleepGoal} goalLabel={`${s.sleepGoal} h`} height={70} />
+    <WidgetCard id="sleep" aside={avg ? <span className="w-count">moy. 7 j : {hours(avg)}</span> : null}>
+      <SleepNight date={date} />
     </WidgetCard>
   );
 }
 
+/* ---------- Sport : jour / semaine ---------- */
+const STATE_LABEL: Record<TrainingState, string> = { done: 'faite', missed: 'manquée', todo: 'à faire', future: 'à venir', rest: 'repos' };
+
+export function SportDay({ date, size = 170 }: { date: string; size?: number }) {
+  const { today, openSheet } = useApp();
+  const docs = useDocs();
+  const day = getDay(docs, date);
+  const tr = trainingState(docs, date, today);
+  const program = getProgram(docs);
+  const session = tr.session;
+  const next = !session
+    ? Array.from({ length: 6 }, (_, i) => addDays(date, i + 1))
+        .map((k) => ({ k, s: sessionFor(program, k) }))
+        .find((x) => x.s)
+    : undefined;
+  return (
+    <div className={`sp-day st-${tr.state}`}>
+      <div className="sp-info">
+        <span className="eyebrow">
+          {relativeDay(date, today)} · {session ? `séance ${STATE_LABEL[tr.state]}` : 'jour de repos'}
+        </span>
+        <h4 className="sp-name">{session ? session.name : 'Repos'}</h4>
+        {session ? (
+          session.exercises.length ? (
+            <ul className="sp-ex">
+              {session.exercises.map((x) => (
+                <li key={x.id}>{x.name}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted small">Pas encore d'exercices dans cette séance.</p>
+          )
+        ) : (
+          <p className="muted small">{next ? `Récupère bien. Prochaine séance : ${next.s!.short || next.s!.name}, ${dowShort(next.k).toLowerCase()}.` : 'Aucune séance prévue cette semaine.'}</p>
+        )}
+        {session ? (
+          <button
+            type="button"
+            className={tr.state === 'done' ? 'btn done-btn on' : 'btn done-btn'}
+            aria-pressed={tr.state === 'done'}
+            disabled={date > today}
+            onClick={() => toggleTraining(date, session.id)}
+          >
+            <Check strokeWidth={3} /> {tr.state === 'done' ? 'Séance faite' : date > today ? 'À venir' : 'Marquer faite'}
+          </button>
+        ) : null}
+        {day.workouts.length ? (
+          <span className="muted small">+ {day.workouts.map((w) => `${w.type.toLowerCase()} ${w.minutes} min`).join(', ')}</span>
+        ) : !session ? (
+          <button type="button" className="btn ghost small" onClick={() => openSheet((c) => <WorkoutForm date={date} onClose={c} />)}>
+            <Plus /> Activité libre
+          </button>
+        ) : null}
+      </div>
+      <Body muscles={session?.muscles || []} state={tr.state} view="both" size={size} />
+    </div>
+  );
+}
+
+export function SportWeek({ date }: { date: string }) {
+  const { today } = useApp();
+  const docs = useDocs();
+  const start = startOfWeek(date);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const k = addDays(start, i);
+    return { k, i, ...trainingState(docs, k, today) };
+  });
+  const planned = days.filter((d) => d.session);
+  const done = days.filter((d) => d.state === 'done').length;
+  return (
+    <div className="sp-week-wrap">
+      <ol className="sp-week">
+        {days.map((d) => {
+          const name = d.session ? d.session.short || d.session.name : 'Repos';
+          return (
+            <li key={d.k} className={`spw st-${d.state}${d.k === date ? ' cur' : ''}`} title={`${DOW_SHORT[d.i]} · ${d.session ? `${d.session.name} · ${STATE_LABEL[d.state]}` : 'repos'}`}>
+              <span className="spw-d">{DOW_SHORT[d.i]}</span>
+              <Body muscles={d.session?.muscles || []} state={d.state} view="front" size={76} label={`${DOW_SHORT[d.i]} : ${d.session ? `${d.session.name}, ${STATE_LABEL[d.state]}` : 'repos'}`} />
+              <span className="spw-n">{name}</span>
+              <span className="spw-s" aria-hidden="true">
+                {d.state === 'done' ? <Check strokeWidth={3} /> : d.state === 'missed' ? <X strokeWidth={3} /> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="muted small">
+        {planned.length ? `${done} séance${done > 1 ? 's' : ''} faite${done > 1 ? 's' : ''} sur ${planned.length} prévue${planned.length > 1 ? 's' : ''} cette semaine.` : 'Aucune séance prévue : crée ton programme dans Sport.'}
+      </p>
+    </div>
+  );
+}
+
 function SportWidget() {
-  const { date, openSheet } = useApp();
+  const { date } = useApp();
+  const [view, setView] = useState<'day' | 'week'>('day');
+  return (
+    <WidgetCard
+      id="sport"
+      aside={
+        <Segmented
+          label="Affichage"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'day', label: 'Jour' },
+            { value: 'week', label: 'Semaine' },
+          ]}
+        />
+      }
+    >
+      {view === 'day' ? <SportDay date={date} /> : <SportWeek date={date} />}
+    </WidgetCard>
+  );
+}
+
+/* ---------- Alimentation : calories + macros ---------- */
+export function MacroSummary({ date, ring = 120 }: { date: string; ring?: number }) {
   const docs = useDocs();
   const s = getSettings(docs);
-  const wk = weekSport(docs, date);
-  const start = startOfWeek(date);
-  const data = Array.from({ length: 7 }, (_, i) => {
-    const k = addDays(start, i);
-    const m = sportMinutes(getDay(docs, k));
-    return { key: k, label: DOW_LETTERS[i], value: m, tip: `${relativeDay(k)} · ${m} min`, current: k === date };
-  });
-  const today = getDay(docs, date);
+  const t = macroTotals(getDay(docs, date));
+  const goals = { protein: s.proteinGoal, carbs: s.carbsGoal, fat: s.fatGoal };
   return (
-    <WidgetCard id="sport" aside={<span className="w-count">{wk.sessions} séance{wk.sessions > 1 ? 's' : ''}</span>}>
-      <p className="stat">
-        <b className="big">{int(wk.minutes)}</b> <span className="muted">/ {s.sportWeeklyGoal} min cette semaine</span>
-      </p>
-      <Progress value={wk.minutes / s.sportWeeklyGoal} color="var(--c-sport)" label="Objectif hebdomadaire de sport" />
-      <Bars data={data} color="var(--c-sport)" height={64} />
-      <div className="w-foot">
-        <span className="muted small">{today.workouts.length ? today.workouts.map((w) => `${w.type} ${w.minutes} min`).join(' · ') : 'Pas de séance ce jour-là.'}</span>
-        <button type="button" className="btn soft" onClick={() => openSheet((c) => <WorkoutForm date={date} onClose={c} />)}>
-          <Plus /> Séance
-        </button>
-      </div>
-    </WidgetCard>
+    <div className="food">
+      <Ring value={t.kcal / Math.max(1, s.kcalGoal)} color="var(--c-food)" size={ring} stroke={12}>
+        <b className="ring-big">{int(t.kcal)}</b>
+        <small>/ {int(s.kcalGoal)} kcal</small>
+      </Ring>
+      <ul className="macros">
+        {MACROS.map((m) => (
+          <li key={m.key}>
+            <div className="m-top">
+              <span>{m.label}</span>
+              <b>
+                {int(t[m.key])}
+                <small> / {goals[m.key]} g</small>
+              </b>
+            </div>
+            <Progress value={t[m.key] / Math.max(1, goals[m.key])} color={m.color} label={`${m.label} : ${int(t[m.key])} g sur ${goals[m.key]} g`} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -223,30 +398,13 @@ function FoodWidget() {
   const docs = useDocs();
   const s = getSettings(docs);
   const day = getDay(docs, date);
-  const kcal = kcalTotal(day);
+  const kcal = macroTotals(day).kcal;
+  const left = s.kcalGoal - kcal;
   return (
-    <WidgetCard id="food" aside={s.kcalGoal ? <span className="w-count">{int(kcal)} / {int(s.kcalGoal)} kcal</span> : null}>
-      <ul className="meal-pills">
-        {MEAL_TYPES.map((t) => {
-          const items = day.meals.filter((m) => m.type === t.value);
-          return (
-            <li key={t.value} className={items.length ? 'on' : ''} title={items.map((m) => m.name).join(', ')}>
-              {items.length ? <Check aria-hidden="true" /> : null}
-              {t.label}
-              <span className="sr">{items.length ? ' : noté' : ' : pas encore noté'}</span>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="fv">
-        <div>
-          <span className="label">Fruits & légumes</span>
-          <Progress value={day.fruitVeg / s.fruitVegGoal} color="var(--c-food)" thin label="Portions de fruits et légumes" />
-        </div>
-        <Stepper label="Portions de fruits et légumes" value={day.fruitVeg} unit={`/ ${s.fruitVegGoal}`} max={20} onChange={(n) => updateDay(date, (d) => ({ ...d, fruitVeg: n }))} />
-      </div>
+    <WidgetCard id="food" aside={<span className="w-count">{day.meals.length ? `${day.meals.length} repas` : ''}</span>}>
+      <MacroSummary date={date} />
       <div className="w-foot">
-        <span className="muted small">{day.meals.length ? `${day.meals.length} repas noté${day.meals.length > 1 ? 's' : ''}` : 'Aucun repas noté.'}</span>
+        <span className="muted small">{left >= 0 ? `Encore ${int(left)} kcal possibles` : `${int(-left)} kcal au-dessus`}</span>
         <button type="button" className="btn soft" onClick={() => openSheet((c) => <MealForm date={date} onClose={c} />)}>
           <Plus /> Repas
         </button>
@@ -272,10 +430,11 @@ export function JournalText({ date, rows = 3 }: { date: string; rows?: number })
   };
   return (
     <textarea
-      aria-label="Note du jour"
+      className="journal-text"
+      aria-label="Ma journée en quelques mots"
       rows={rows}
       value={text}
-      placeholder="Une pensée, une victoire, une gratitude…"
+      placeholder="Décris ta journée en une phrase…"
       onFocus={() => (focused.current = true)}
       onBlur={() => {
         focused.current = false;
@@ -289,12 +448,9 @@ export function JournalText({ date, rows = 3 }: { date: string; rows?: number })
 
 function JournalWidget() {
   const { date } = useApp();
-  const docs = useDocs();
-  const day = getDay(docs, date);
   return (
     <WidgetCard id="journal">
-      <MoodPicker value={day.mood} onChange={(v) => updateDay(date, (d) => ({ ...d, mood: v }))} />
-      <JournalText key={date} date={date} />
+      <JournalText key={date} date={date} rows={4} />
     </WidgetCard>
   );
 }
@@ -366,41 +522,60 @@ function GoalsWidget() {
   );
 }
 
+/* ---------- Argent : capital + focus du mois ---------- */
+export function capitalPoints(series: { month: string; date: string; value: number }[], currency: string): LinePoint[] {
+  return series.map((p, i) => ({
+    key: p.date + i,
+    value: p.value,
+    // le point de départ et la fin de son mois tombent dans le même mois : une seule étiquette
+    label: i > 0 && series[i - 1].month === p.month ? '' : shortMonth(p.month),
+    tip: `${i === 0 ? 'Départ' : p.date === series[series.length - 1].date ? "Aujourd'hui" : `Fin ${monthLabel(p.month).toLowerCase()}`} · ${money(p.value, currency, false)}`,
+  }));
+}
+
 function MoneyWidget() {
-  const { date, openSheet } = useApp();
+  const { date, today, openSheet } = useApp();
   const docs = useDocs();
   const s = getSettings(docs);
   const month = monthOf(date);
   const list = getMonthTx(docs, month);
-  const t = moneyTotals(list);
-  const left = s.monthlyBudget - t.expense;
-  const elapsed = monthOf(todayKey()) === month ? Number(todayKey().slice(8)) / daysInMonth(month) : 1;
-  const byCat = new Map<string, number>();
-  for (const x of list) if (x.kind === 'expense') byCat.set(x.category, (byCat.get(x.category) || 0) + x.amount);
-  const top = [...byCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const series = capitalSeries(docs, today, 12);
+  const current = series.length ? series[series.length - 1].value : 0;
+  const t = moneyTotals(getMonthTx(docs, monthOf(today)));
+  const m = (v: number) => money(v, s.currency, false);
   return (
-    <WidgetCard id="money" aside={<span className="w-count">{t.income ? `solde ${money(t.balance, s.currency, false)}` : ''}</span>}>
-      <p className="stat">
-        <b className={left < 0 ? 'big neg' : 'big'}>{money(left, s.currency, false)}</b>{' '}
-        <span className="muted">{left < 0 ? 'de dépassement' : 'restants ce mois-ci'}</span>
-      </p>
-      <div className="budget">
-        <Progress value={t.expense / Math.max(1, s.monthlyBudget)} color={left < 0 ? 'var(--bad)' : 'var(--c-money)'} label="Budget du mois dépensé" />
-        <span className="budget-mark" style={{ left: `${clamp01(elapsed) * 100}%` }} title="Où tu devrais en être aujourd'hui" />
+    <WidgetCard id="money">
+      {s.capitalStartDate ? (
+        <div className="cap">
+          <div className="cap-head">
+            <span className="label">Mon capital</span>
+            <b className="big">{m(current)}</b>
+            <span className={t.balance >= 0 ? 'delta up' : 'delta down'}>
+              {t.balance >= 0 ? '+' : '−'}
+              {m(Math.abs(t.balance))} ce mois-ci
+            </span>
+          </div>
+          <LineChart data={capitalPoints(series, s.currency)} color="var(--c-money)" height={96} axis={false} format={m} label="Évolution de mon capital" />
+        </div>
+      ) : (
+        <button type="button" className="cap-empty" onClick={() => openSheet((c) => <CapitalForm onClose={c} />)}>
+          <TrendingUp aria-hidden="true" />
+          <span>
+            <b>Suivre l'évolution de mon capital</b>
+            <small>Indique ton capital de départ pour voir la courbe.</small>
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+      )}
+      <div className="month-focus">
+        <div className="mf-head">
+          <span className="label">{monthLabel(month)}</span>
+          <span className="mf-in">
+            Gagné <b>{m(moneyTotals(list).income)}</b>
+          </span>
+        </div>
+        <SpendBreakdown list={list} currency={s.currency} />
       </div>
-      <p className="muted small">
-        {money(t.expense, s.currency, false)} dépensés sur {money(s.monthlyBudget, s.currency, false)}
-      </p>
-      {top.length ? (
-        <ul className="cats">
-          {top.map(([c, v]) => (
-            <li key={c}>
-              <span>{c}</span>
-              <b>{money(v, s.currency, false)}</b>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       <div className="w-foot end">
         <button type="button" className="btn ghost" onClick={() => openSheet((c) => <TxForm kind="income" date={date} onClose={c} />)}>
           <Plus /> Revenu

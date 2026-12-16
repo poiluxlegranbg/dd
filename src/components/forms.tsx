@@ -1,38 +1,64 @@
-import { useState, type FormEvent } from 'react';
-import { Trash2 } from 'lucide-react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
+import { ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import { Field, Segmented, Sheet } from './ui';
+import { Body } from './Body';
 import { useApp } from '../app-context';
 import {
   addTransaction,
   getDay,
   getGoals,
   getHabits,
+  getMealLibrary,
   getMonthTx,
+  getProgram,
   getProjects,
   getSettings,
   setGoals,
   setHabits,
+  setMealLibrary,
   setMonthTx,
+  setProgram,
   setProjects,
   uid,
   updateDay,
+  updateSettings,
   useDocs,
 } from '../lib/data';
 import { DOW_SHORT, monthOf, relativeDay, sleepHours, todayKey } from '../lib/date';
-import { hours, parseNum } from '../lib/format';
+import { hours, int, num, parseNum } from '../lib/format';
 import {
   DISTANCE_SPORTS,
   EXPENSE_CATS,
   GOAL_CATS,
   INCOME_CATS,
   INTENSITY,
+  MACROS,
   MEAL_TYPES,
+  MUSCLE_LABEL,
+  MUSCLES,
   PROJECT_STATUS,
-  QUALITY,
-  SLEEP_QUALITY,
+  SLEEP_Q3,
   SPORT_TYPES,
+  sleepQ3,
 } from '../lib/labels';
-import type { DateKey, Goal, GoalCategory, Habit, Meal, MealQuality, MealType, Project, ProjectStatus, Transaction, TxKind, Workout } from '../lib/types';
+import type {
+  DateKey,
+  Exercise,
+  Goal,
+  GoalCategory,
+  Habit,
+  Macros,
+  Meal,
+  MealType,
+  MuscleId,
+  Project,
+  ProjectStatus,
+  SavedMeal,
+  SessionPlan,
+  Transaction,
+  TxKind,
+  Workout,
+} from '../lib/types';
 
 type Close = { onClose: () => void };
 
@@ -40,8 +66,8 @@ function Foot({ onClose, label = 'Enregistrer', onDelete, form }: Close & { labe
   return (
     <>
       {onDelete ? (
-        <button type="button" className="btn ghost danger-text" onClick={onDelete}>
-          <Trash2 /> Supprimer
+        <button type="button" className="btn ghost danger-text" onClick={onDelete} aria-label="Supprimer">
+          <Trash2 /> <span className="del-label">Supprimer</span>
         </button>
       ) : null}
       <span className="grow" />
@@ -118,22 +144,67 @@ function defaultMealType(): MealType {
   return 'dinner';
 }
 
+const numStr = (n?: number) => (n ? String(n).replace('.', ',') : '');
+const pos = (s: string, digits = 0) => {
+  const n = parseNum(s);
+  if (!(n > 0)) return undefined;
+  const f = Math.pow(10, digits);
+  return Math.round(n * f) / f;
+};
+/** kcal estimées à partir des macros : 4 kcal/g de protéines et glucides, 9 kcal/g de lipides. */
+export const kcalFromMacros = (m: Macros) => Math.round(4 * (m.protein || 0) + 4 * (m.carbs || 0) + 9 * (m.fat || 0));
+
+/** Champs calories + macros, partagés par le repas du jour et le repas enregistré. */
+function MacroFields({ v, set }: { v: Record<'kcal' | 'protein' | 'carbs' | 'fat', string>; set: (k: 'kcal' | 'protein' | 'carbs' | 'fat', val: string) => void }) {
+  const est = kcalFromMacros({ protein: pos(v.protein, 1), carbs: pos(v.carbs, 1), fat: pos(v.fat, 1) });
+  return (
+    <div className="macro-in">
+      <Field label="Calories (kcal)" hint={!v.kcal && est ? `≈ ${est} kcal d'après les macros` : undefined}>
+        {(id) => <input id={id} inputMode="numeric" value={v.kcal} placeholder={est ? String(est) : '0'} onChange={(e) => set('kcal', e.target.value)} />}
+      </Field>
+      {MACROS.map((m) => (
+        <Field key={m.key} label={`${m.label} (g)`}>
+          {(id) => <input id={id} inputMode="decimal" value={v[m.key]} placeholder="0" style={{ '--mc': m.color } as CSSProperties} onChange={(e) => set(m.key, e.target.value)} />}
+        </Field>
+      ))}
+    </div>
+  );
+}
+
+function readMacros(v: Record<'kcal' | 'protein' | 'carbs' | 'fat', string>): Macros {
+  const m: Macros = { protein: pos(v.protein, 1), carbs: pos(v.carbs, 1), fat: pos(v.fat, 1) };
+  m.kcal = pos(v.kcal) ?? (kcalFromMacros(m) || undefined);
+  return m;
+}
+
+export function macroLine(m: Macros): string {
+  const parts = [m.kcal ? `${int(m.kcal)} kcal` : '', m.protein ? `P ${num(m.protein)} g` : '', m.carbs ? `G ${num(m.carbs)} g` : '', m.fat ? `L ${num(m.fat)} g` : ''];
+  return parts.filter(Boolean).join(' · ');
+}
+
 export function MealForm({ date, onClose, edit, initialType }: Close & { date: DateKey; edit?: Meal; initialType?: MealType }) {
   const { toast, undoable } = useApp();
   const docs = useDocs();
   const s = getSettings(docs);
+  const library = getMealLibrary(docs);
   const [type, setType] = useState<MealType>(edit?.type || initialType || defaultMealType());
   const [name, setName] = useState(edit?.name || '');
-  const [kcal, setKcal] = useState(edit?.kcal ? String(edit.kcal) : '');
-  const [quality, setQuality] = useState<MealQuality>(edit?.quality || 'balanced');
+  const [v, setV] = useState({ kcal: numStr(edit?.kcal), protein: numStr(edit?.protein), carbs: numStr(edit?.carbs), fat: numStr(edit?.fat) });
+  const [save, setSave] = useState(false);
   const [err, setErr] = useState('');
+  const fill = (m: SavedMeal) => {
+    setName(m.name);
+    setV({ kcal: numStr(m.kcal), protein: numStr(m.protein), carbs: numStr(m.carbs), fat: numStr(m.fat) });
+  };
+  const known = library.some((m) => m.name.toLowerCase() === name.trim().toLowerCase());
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return setErr('Décris ce que tu as mangé.');
-    const k = Math.round(parseNum(kcal));
-    const meal = { id: edit?.id || uid(), type, name: name.trim(), kcal: k > 0 ? k : undefined, quality };
+    const macros = readMacros(v);
+    const meal: Meal = { id: edit?.id || uid(), type, name: name.trim(), ...macros };
     updateDay(date, (d) => ({ ...d, meals: edit ? d.meals.map((m) => (m.id === edit.id ? meal : m)) : [...d.meals, meal] }));
-    toast(edit ? 'Repas modifié' : 'Repas ajouté');
+    if (save && !known) setMealLibrary([...library, { id: uid(), name: meal.name, type, ...macros }]);
+    toast(edit ? 'Repas modifié' : save && !known ? 'Repas ajouté et enregistré' : 'Repas ajouté');
     onClose();
   };
   const del = edit
@@ -149,14 +220,68 @@ export function MealForm({ date, onClose, edit, initialType }: Close & { date: D
           <span className="label">Repas</span>
           <Segmented label="Type de repas" value={type} onChange={setType} options={MEAL_TYPES} />
         </div>
-        <Field label="Qu'as-tu mangé ?">{(id) => <input id={id} value={name} placeholder="Ex. salade de lentilles, yaourt" onChange={(e) => setName(e.target.value)} />}</Field>
+        {!edit && library.length ? (
+          <div className="field">
+            <span className="label">Mes repas enregistrés</span>
+            <div className="pick-list" role="group" aria-label="Remplir avec un repas enregistré">
+              {library.map((m) => (
+                <button type="button" key={m.id} className={m.name === name ? 'pick on' : 'pick'} onClick={() => fill(m)}>
+                  <b>{m.name}</b>
+                  <small>{m.kcal ? `${int(m.kcal)} kcal` : ''}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <Field label="Qu'as-tu mangé ?">{(id) => <input id={id} value={name} placeholder="Ex. poulet, riz, brocolis" onChange={(e) => setName(e.target.value)} />}</Field>
+        <MacroFields v={v} set={(k, val) => setV((cur) => ({ ...cur, [k]: val }))} />
+        <p className="hint">
+          Objectifs du jour : {int(s.kcalGoal)} kcal · P {s.proteinGoal} g · G {s.carbsGoal} g · L {s.fatGoal} g
+        </p>
+        {!known ? (
+          <label className="check-line">
+            <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
+            <span>Ajouter à mes repas enregistrés</span>
+          </label>
+        ) : null}
+        {err ? <p className="error">{err}</p> : null}
+      </form>
+    </Sheet>
+  );
+}
+
+/** Repas pré-écrit (bibliothèque). */
+export function SavedMealForm({ onClose, edit }: Close & { edit?: SavedMeal }) {
+  const { toast, undoable } = useApp();
+  const docs = useDocs();
+  const [name, setName] = useState(edit?.name || '');
+  const [type, setType] = useState<MealType | ''>(edit?.type || '');
+  const [v, setV] = useState({ kcal: numStr(edit?.kcal), protein: numStr(edit?.protein), carbs: numStr(edit?.carbs), fat: numStr(edit?.fat) });
+  const [err, setErr] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return setErr('Donne un nom au repas.');
+    const m: SavedMeal = { id: edit?.id || uid(), name: name.trim(), type: type || undefined, ...readMacros(v) };
+    const list = getMealLibrary(docs);
+    setMealLibrary(edit ? list.map((x) => (x.id === m.id ? m : x)) : [...list, m]);
+    toast(edit ? 'Repas enregistré modifié' : 'Repas enregistré');
+    onClose();
+  };
+  const del = edit
+    ? () => {
+        undoable(['mealLibrary'], 'Repas enregistré supprimé', () => setMealLibrary(getMealLibrary(docs).filter((x) => x.id !== edit.id)));
+        onClose();
+      }
+    : undefined;
+  return (
+    <Sheet title={edit ? 'Modifier le repas enregistré' : 'Nouveau repas enregistré'} onClose={onClose} footer={<Foot form="f-saved" onClose={onClose} onDelete={del} />}>
+      <form id="f-saved" onSubmit={submit} className="form">
+        <Field label="Nom">{(id) => <input id={id} value={name} placeholder="Ex. bowl poulet-riz" onChange={(e) => setName(e.target.value)} />}</Field>
         <div className="field">
-          <span className="label">Ressenti</span>
-          <Segmented label="Qualité du repas" value={quality} onChange={setQuality} options={QUALITY} />
+          <span className="label">Moment habituel</span>
+          <Segmented label="Moment habituel" value={type} onChange={setType} options={[{ value: '' as const, label: 'Tous' }, ...MEAL_TYPES]} />
         </div>
-        <Field label="Calories (kcal)" hint={s.kcalGoal ? `Objectif du jour : ${s.kcalGoal} kcal` : 'Facultatif'}>
-          {(id) => <input id={id} inputMode="numeric" value={kcal} placeholder="facultatif" onChange={(e) => setKcal(e.target.value)} />}
-        </Field>
+        <MacroFields v={v} set={(k, val) => setV((cur) => ({ ...cur, [k]: val }))} />
         {err ? <p className="error">{err}</p> : null}
       </form>
     </Sheet>
@@ -171,7 +296,7 @@ export function SleepForm({ date, onClose }: Close & { date: DateKey }) {
   const cur = getDay(docs, date).sleep;
   const [bed, setBed] = useState(cur?.bed || s.bedtime);
   const [wake, setWake] = useState(cur?.wake || '07:00');
-  const [quality, setQuality] = useState(cur?.quality || 3);
+  const [quality, setQuality] = useState(sleepQ3(cur?.quality || 3));
   const [note, setNote] = useState(cur?.note || '');
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -203,10 +328,107 @@ export function SleepForm({ date, onClose }: Close & { date: DateKey }) {
           {bed && wake ? hours(sleepHours(bed, wake)) : '–'} <small className="muted">de sommeil · objectif {hours(s.sleepGoal)}</small>
         </p>
         <div className="field">
-          <span className="label">Qualité : {SLEEP_QUALITY[quality - 1].toLowerCase()}</span>
-          <Segmented label="Qualité du sommeil" value={quality} onChange={setQuality} options={[1, 2, 3, 4, 5].map((v) => ({ value: v, label: String(v) }))} />
+          <span className="label">Qualité</span>
+          <Segmented label="Qualité du sommeil" value={quality} onChange={setQuality} options={SLEEP_Q3} />
         </div>
         <Field label="Note">{(id) => <input id={id} value={note} placeholder="Réveils, rêves, café tardif…" onChange={(e) => setNote(e.target.value)} />}</Field>
+      </form>
+    </Sheet>
+  );
+}
+
+/* ================= Programme sportif ================= */
+export function SessionForm({ onClose, edit, assignDay }: Close & { edit?: SessionPlan; assignDay?: number }) {
+  const { toast, undoable } = useApp();
+  const docs = useDocs();
+  const [name, setName] = useState(edit?.name || '');
+  const [short, setShort] = useState(edit?.short || '');
+  const [muscles, setMuscles] = useState<MuscleId[]>(edit?.muscles || []);
+  const [exercises, setExercises] = useState<Exercise[]>(edit?.exercises?.length ? edit.exercises : [{ id: uid(), name: '' }]);
+  const [err, setErr] = useState('');
+  const toggle = (m: MuscleId) => setMuscles((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
+  const setEx = (id: string, patch: Partial<Exercise>) => setExercises((cur) => cur.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  const moveEx = (i: number, d: number) =>
+    setExercises((cur) => {
+      const n = [...cur];
+      const [x] = n.splice(i, 1);
+      n.splice(i + d, 0, x);
+      return n;
+    });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return setErr('Donne un nom à la séance.');
+    const ex = exercises.filter((x) => x.name.trim()).map((x) => ({ ...x, name: x.name.trim(), reps: x.reps?.trim() || undefined }));
+    const plan: SessionPlan = { id: edit?.id || uid(), name: name.trim(), short: short.trim() || undefined, muscles, exercises: ex };
+    const p = getProgram(docs);
+    const sessions = edit ? p.sessions.map((x) => (x.id === plan.id ? plan : x)) : [...p.sessions, plan];
+    const week = assignDay !== undefined ? p.week.map((w, i) => (i === assignDay ? plan.id : w)) : p.week;
+    setProgram({ sessions, week });
+    toast(edit ? 'Séance modifiée' : 'Séance créée');
+    onClose();
+  };
+  const del = edit
+    ? () => {
+        undoable(['program'], 'Séance supprimée du programme', () => {
+          const p = getProgram(docs);
+          setProgram({ sessions: p.sessions.filter((x) => x.id !== edit.id), week: p.week.map((w) => (w === edit.id ? null : w)) });
+        });
+        onClose();
+      }
+    : undefined;
+  return (
+    <Sheet title={edit ? 'Modifier la séance' : 'Nouvelle séance'} onClose={onClose} footer={<Foot form="f-session" onClose={onClose} onDelete={del} />}>
+      <form id="f-session" onSubmit={submit} className="form">
+        <div className="row2">
+          <Field label="Nom de la séance">{(id) => <input id={id} value={name} placeholder="Ex. Pectoraux & triceps" onChange={(e) => setName(e.target.value)} />}</Field>
+          <Field label="Nom court" hint="Affiché dans la vue semaine">
+            {(id) => <input id={id} value={short} maxLength={12} placeholder="Ex. Push" onChange={(e) => setShort(e.target.value)} />}
+          </Field>
+        </div>
+        <div className="field">
+          <span className="label">Muscles ciblés · touche le mannequin ou la liste</span>
+          <div className="muscle-pick">
+            <Body muscles={muscles} view="both" size={210} state="todo" onToggle={toggle} />
+            <div className="tag-pick" role="group" aria-label="Muscles ciblés">
+              {MUSCLES.map((m) => (
+                <button type="button" key={m} className={muscles.includes(m) ? 'on' : ''} aria-pressed={muscles.includes(m)} onClick={() => toggle(m)}>
+                  {MUSCLE_LABEL[m]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="field">
+          <span className="label">Exercices</span>
+          <ol className="ex-edit">
+            {exercises.map((x, i) => (
+              <li key={x.id}>
+                <input aria-label={`Exercice ${i + 1}`} value={x.name} placeholder="Ex. Développé couché" onChange={(e) => setEx(x.id, { name: e.target.value })} />
+                <input
+                  aria-label={`Séries, exercice ${i + 1}`}
+                  className="ex-sets"
+                  inputMode="numeric"
+                  value={x.sets ? String(x.sets) : ''}
+                  placeholder="séries"
+                  onChange={(e) => setEx(x.id, { sets: Math.round(parseNum(e.target.value)) || undefined })}
+                />
+                <input aria-label={`Répétitions, exercice ${i + 1}`} className="ex-reps" value={x.reps || ''} placeholder="répét." onChange={(e) => setEx(x.id, { reps: e.target.value })} />
+                <span className="ex-tools">
+                  <button type="button" className="icon-btn tiny" aria-label="Monter" disabled={i === 0} onClick={() => moveEx(i, -1)}>
+                    <ArrowUp />
+                  </button>
+                  <button type="button" className="icon-btn tiny" aria-label="Retirer l'exercice" onClick={() => setExercises((cur) => cur.filter((y) => y.id !== x.id))}>
+                    <X />
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <button type="button" className="btn ghost small add-inline" onClick={() => setExercises((cur) => [...cur, { id: uid(), name: '' }])}>
+            <Plus /> Ajouter un exercice
+          </button>
+        </div>
+        {err ? <p className="error">{err}</p> : null}
       </form>
     </Sheet>
   );
@@ -274,6 +496,39 @@ export function TxForm({ onClose, edit, kind: kind0 = 'expense', date: date0 }: 
           )}
         </Field>
         <Field label="Libellé">{(id) => <input id={id} value={label} placeholder="Ex. courses de la semaine" onChange={(e) => setLabel(e.target.value)} />}</Field>
+        {err ? <p className="error">{err}</p> : null}
+      </form>
+    </Sheet>
+  );
+}
+
+/** Capital de départ : point de départ de la courbe d'évolution. */
+export function CapitalForm({ onClose }: Close) {
+  const { toast } = useApp();
+  const docs = useDocs();
+  const s = getSettings(docs);
+  const [amount, setAmount] = useState(s.capitalStartDate ? String(s.capitalStart).replace('.', ',') : '');
+  const [date, setDate] = useState(s.capitalStartDate || todayKey());
+  const [err, setErr] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const a = parseNum(amount);
+    if (!Number.isFinite(a)) return setErr('Indique un montant (0 si tu pars de zéro).');
+    if (!date) return setErr('Indique une date.');
+    updateSettings({ capitalStart: Math.round(a * 100) / 100, capitalStartDate: date });
+    toast('Capital de départ enregistré');
+    onClose();
+  };
+  return (
+    <Sheet title="Mon capital de départ" onClose={onClose} footer={<Foot form="f-capital" onClose={onClose} />}>
+      <form id="f-capital" onSubmit={submit} className="form">
+        <p className="muted">
+          Indique ce que tu possèdes (comptes + épargne) à une date donnée. Ensuite, chaque revenu et chaque dépense notés font évoluer la courbe.
+        </p>
+        <div className="row2">
+          <Field label={`Montant (${s.currency})`}>{(id) => <input id={id} inputMode="decimal" value={amount} placeholder="Ex. 4 500" onChange={(e) => setAmount(e.target.value)} />}</Field>
+          <Field label="À la date du">{(id) => <input id={id} type="date" value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} />}</Field>
+        </div>
         {err ? <p className="error">{err}</p> : null}
       </form>
     </Sheet>

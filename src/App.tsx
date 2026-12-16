@@ -1,7 +1,9 @@
 import { useEffect, type CSSProperties } from 'react';
-import { Apple, Cloud, CloudOff, Droplet, Dumbbell, FolderKanban, LayoutGrid, ListChecks, Menu, Moon, NotebookPen, Plus, Target, TrendingDown, TrendingUp } from 'lucide-react';
+import { Apple, Cloud, CloudOff, Dumbbell, FolderKanban, LayoutGrid, ListChecks, Menu, Moon, NotebookPen, Plus, Target, TrendingDown, TrendingUp } from 'lucide-react';
 import { AppProvider, useApp } from './app-context';
 import { Chip, Sheet } from './components/ui';
+import { Backdrop } from './components/Backdrop';
+import { BottleIcon, GlassIcon } from './components/WaterDrop';
 import { MealForm, ProjectForm, SleepForm, TxForm, WorkoutForm } from './components/forms';
 import { addWater, getSettings, useDocs, useSync } from './lib/data';
 import { NAV, type Route } from './lib/modules';
@@ -60,13 +62,16 @@ function QuickAdd({ onClose }: { onClose: () => void }) {
   const { date, openSheet, toast, go } = useApp();
   const docs = useDocs();
   const s = getSettings(docs);
-  const items: { label: string; icon: typeof Plus; color: string; run: () => void }[] = [
-    { label: `Un verre d'eau (${s.glassSize} ml)`, icon: Droplet, color: 'var(--c-water)', run: () => (addWater(date, s.glassSize), toast(`+${s.glassSize} ml`)) },
+  const vol = (ml: number) => (ml >= 1000 ? `${String(ml / 1000).replace('.', ',')} L` : `${ml} ml`);
+  const items: { label: string; icon: (() => JSX.Element) | typeof Plus; color: string; run: () => void }[] = [
+    { label: `Une gourde (${vol(s.bottleSize)})`, icon: BottleIcon, color: 'var(--c-water)', run: () => (addWater(date, s.bottleSize), toast(`Gourde ajoutée · ${vol(s.bottleSize)}`)) },
+    { label: `Un verre (${vol(s.glassSize)})`, icon: GlassIcon, color: 'var(--c-water)', run: () => (addWater(date, s.glassSize), toast(`Verre ajouté · ${vol(s.glassSize)}`)) },
     { label: 'Cocher une habitude', icon: ListChecks, color: 'var(--c-habits)', run: () => go('habitudes') },
-    { label: 'Séance de sport', icon: Dumbbell, color: 'var(--c-sport)', run: () => openSheet((c) => <WorkoutForm date={date} onClose={c} />) },
+    { label: 'Séance du programme', icon: Dumbbell, color: 'var(--c-sport)', run: () => go('sport') },
+    { label: 'Activité libre', icon: Dumbbell, color: 'var(--c-sport)', run: () => openSheet((c) => <WorkoutForm date={date} onClose={c} />) },
     { label: 'Repas', icon: Apple, color: 'var(--c-food)', run: () => openSheet((c) => <MealForm date={date} onClose={c} />) },
     { label: 'Ma nuit', icon: Moon, color: 'var(--c-sleep)', run: () => openSheet((c) => <SleepForm date={date} onClose={c} />) },
-    { label: 'Humeur et note', icon: NotebookPen, color: 'var(--c-journal)', run: () => go('journal') },
+    { label: 'Ma journée en une phrase', icon: NotebookPen, color: 'var(--c-journal)', run: () => go('journal') },
     { label: 'Dépense', icon: TrendingDown, color: 'var(--c-money)', run: () => openSheet((c) => <TxForm date={date} onClose={c} />) },
     { label: 'Revenu', icon: TrendingUp, color: 'var(--c-money)', run: () => openSheet((c) => <TxForm kind="income" date={date} onClose={c} />) },
     { label: 'Objectif mis à jour', icon: Target, color: 'var(--c-goals)', run: () => go('objectifs') },
@@ -130,6 +135,7 @@ function Shell() {
   ];
   return (
     <div className="app">
+      <Backdrop />
       <aside className="side" aria-label="Navigation">
         <div className="brand">
           <img src="./icon.svg" alt="" width={32} height={32} />

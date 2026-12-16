@@ -1,8 +1,8 @@
 // Données d'exemple : 5 semaines de vie plausible, pour découvrir l'app.
 // Chargées uniquement à la demande (Réglages → « Charger un exemple »).
-import { addDays, lastDays, monthOf, weekday } from './date';
-import { DEFAULT_SETTINGS, STARTER_HABITS } from './data';
-import type { DayLog, Goal, Habit, Project, Transaction } from './types';
+import { addDays, addMonths, lastDays, monthOf, weekday } from './date';
+import { DEFAULT_SETTINGS, sessionFor, STARTER_HABITS, STARTER_PROGRAM } from './data';
+import type { DayLog, Goal, Habit, MealType, Project, SavedMeal, Transaction } from './types';
 
 function rng(seed: number) {
   let s = seed;
@@ -24,7 +24,8 @@ export function buildDemo(today: string): Record<string, unknown> {
     { id: 'h-pas', name: '8 000 pas', days: [0, 1, 2, 3, 4, 5, 6], target: 1, createdAt: start },
   ];
   docs.habits = habits;
-  docs.settings = { ...DEFAULT_SETTINGS, name: '', kcalGoal: 2200 };
+  const firstMonth = addMonths(monthOf(today), -4);
+  docs.settings = { ...DEFAULT_SETTINGS, name: '', v: 2, capitalStart: 5200, capitalStartDate: `${firstMonth}-01` };
 
   const sports = [
     { type: 'Course', min: [25, 50], dist: [4, 9] },
@@ -33,31 +34,41 @@ export function buildDemo(today: string): Record<string, unknown> {
     { type: 'Yoga', min: [20, 45] },
     { type: 'Natation', min: [30, 50], dist: [1, 2] },
   ];
-  const meals = {
-    breakfast: ['Porridge et banane', 'Tartines, café', 'Yaourt, granola, fruits rouges', 'Œufs brouillés et pain complet'],
-    lunch: ['Salade de lentilles', 'Poulet, riz et brocolis', 'Sandwich crudités', 'Bowl quinoa et saumon', 'Pâtes au pesto'],
-    dinner: ['Soupe de légumes et fromage', 'Omelette et salade', 'Curry de pois chiches', 'Pizza maison', 'Poisson et patate douce'],
-    snack: ['Pomme', 'Poignée d’amandes', 'Carré de chocolat', 'Compote'],
-  };
-
+  // repas pré-écrits avec leurs apports (kcal, protéines, glucides, lipides)
+  const library: SavedMeal[] = [
+    { id: 'sm-porridge', name: 'Porridge, banane, whey', type: 'breakfast', kcal: 520, protein: 38, carbs: 72, fat: 9 },
+    { id: 'sm-oeufs', name: 'Œufs brouillés et pain complet', type: 'breakfast', kcal: 450, protein: 26, carbs: 38, fat: 20 },
+    { id: 'sm-bowl', name: 'Bowl poulet, riz, brocolis', type: 'lunch', kcal: 680, protein: 52, carbs: 78, fat: 14 },
+    { id: 'sm-saumon', name: 'Saumon, quinoa, légumes', type: 'lunch', kcal: 640, protein: 42, carbs: 55, fat: 26 },
+    { id: 'sm-pates', name: 'Pâtes bolognaise', type: 'dinner', kcal: 720, protein: 38, carbs: 92, fat: 20 },
+    { id: 'sm-omelette', name: 'Omelette, salade, fromage', type: 'dinner', kcal: 540, protein: 34, carbs: 12, fat: 38 },
+    { id: 'sm-skyr', name: 'Skyr et amandes', type: 'snack', kcal: 260, protein: 22, carbs: 14, fat: 12 },
+  ];
+  docs.mealLibrary = library;
+  const byType = (t: MealType) => library.filter((m) => m.type === t);
+  const journal = [
+    'Grosse journée au travail, mais séance faite le soir : fier de moi.',
+    'Balade au parc avec des amis, il faisait enfin beau.',
+    'Fatigué, couché tôt. Demain sera meilleur.',
+    'Nouveau record au développé couché !',
+    'Journée calme, j’ai avancé sur le portfolio.',
+  ];
   for (const date of lastDays(today, 35)) {
     const wd = weekday(date);
     const isToday = date === today;
     const day: DayLog = { water: [], habits: {}, meals: [], fruitVeg: 0, workouts: [] };
 
-    // eau
-    const glasses = isToday ? 4 : 5 + Math.floor(r() * 5);
-    for (let i = 0; i < glasses; i++) {
-      const h = 8 + Math.floor((i * 13) / glasses);
-      day.water.push({ t: `${String(h).padStart(2, '0')}:${String(Math.floor(r() * 60)).padStart(2, '0')}`, ml: r() < 0.25 ? 500 : 250 });
-    }
+
+    // eau : gourdes de 1 L et verres de 40 cl
+    const pours = isToday ? [1000, 400] : r() < 0.5 ? [1000, 400, 400, 1000] : [400, 1000, 400, 400];
+    pours.forEach((ml, i) => day.water.push({ t: `${String(8 + i * 3).padStart(2, '0')}:${String(Math.floor(r() * 60)).padStart(2, '0')}`, ml }));
 
     // sommeil
     const bedMin = 22 * 60 + 30 + Math.floor(r() * 100) + (wd >= 5 ? 45 : 0);
     const dur = 6.2 * 60 + Math.floor(r() * 140) + (wd >= 5 ? 50 : 0);
     const wake = (bedMin + dur) % 1440;
     const t = (m: number) => `${String(Math.floor((m % 1440) / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    day.sleep = { bed: t(bedMin), wake: t(wake), quality: Math.min(5, Math.max(2, Math.round(dur / 100 - 0.5 + r()))) };
+    day.sleep = { bed: t(bedMin), wake: t(wake), quality: dur > 450 ? 4 : dur > 400 ? (r() < 0.6 ? 3 : 4) : r() < 0.5 ? 2 : 3 };
 
     // habitudes
     for (const h of habits) {
@@ -66,8 +77,11 @@ export function buildDemo(today: string): Record<string, unknown> {
       if (r() < 0.78) day.habits[h.id] = 1;
     }
 
-    // sport (≈ 4 séances / semaine)
-    if (!isToday && r() < 0.55) {
+    // programme : séances prévues, faites environ 3 fois sur 4
+    const session = sessionFor(STARTER_PROGRAM, date);
+    if (session && !isToday && r() < 0.75) day.training = { sessionId: session.id, done: true };
+    // activité libre de temps en temps, plutôt les jours de repos
+    if (!isToday && (!session ? r() < 0.5 : r() < 0.1)) {
       const s = pick(sports);
       const minutes = Math.round((s.min[0] + r() * (s.min[1] - s.min[0])) / 5) * 5;
       day.workouts.push({
@@ -80,24 +94,16 @@ export function buildDemo(today: string): Record<string, unknown> {
     }
 
     // repas
-    const types = isToday ? (['breakfast', 'lunch'] as const) : (['breakfast', 'lunch', 'dinner'] as const);
+    const types: MealType[] = isToday ? ['breakfast', 'lunch'] : ['breakfast', 'lunch', 'dinner'];
+    if (!isToday && r() < 0.6) types.push('snack');
     for (const type of types) {
-      const name = pick(meals[type]);
-      day.meals.push({
-        id: `m-${date}-${type}`,
-        type,
-        name,
-        kcal: Math.round((type === 'breakfast' ? 350 : 600) + r() * 250),
-        quality: /Pizza|chocolat|Pâtes/.test(name) ? 'treat' : r() < 0.6 ? 'healthy' : 'balanced',
-      });
+      const m = pick(byType(type));
+      day.meals.push({ id: `m-${date}-${type}`, type, name: m.name, kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat });
     }
-    if (r() < 0.5) day.meals.push({ id: `m-${date}-s`, type: 'snack', name: pick(meals.snack), kcal: 120, quality: 'balanced' });
-    day.fruitVeg = isToday ? 2 : 2 + Math.floor(r() * 4);
 
-    // humeur
-    day.mood = Math.min(5, Math.max(2, Math.round(2.6 + r() * 2.6)));
     if (wd === 0 || r() < 0.15) day.weight = Math.round((72.8 - (35 - lastDays(today, 35).indexOf(date)) * -0.03 + r() * 0.6) * 10) / 10;
     if (isToday) day.journal = 'Bonne énergie ce matin. Penser à préparer le sac de sport ce soir.';
+    else if (r() < 0.35) day.journal = pick(journal);
 
     docs['day-' + date] = day;
   }
@@ -111,12 +117,13 @@ export function buildDemo(today: string): Record<string, unknown> {
     ['Santé', 1, 25, ['Pharmacie']],
     ['Shopping', 2, 45, ['Vêtements', 'Maison']],
   ];
-  for (const offset of [-1, 0]) {
-    const month = monthOf(addDays(today, offset * 30));
+  for (const offset of [-4, -3, -2, -1, 0]) {
+    const month = addMonths(monthOf(today), offset);
     const list: Transaction[] = [];
     const lastDay = offset === 0 ? Number(today.slice(8)) : 28;
     const d = (n: number) => `${month}-${String(Math.min(lastDay, n)).padStart(2, '0')}`;
     list.push({ id: `t-${month}-sal`, date: d(1), kind: 'income', amount: 2350, category: 'Salaire', label: 'Salaire' });
+    if (offset === -2) list.push({ id: `t-${month}-prime`, date: d(15), kind: 'income', amount: 600, category: 'Prime', label: 'Prime' });
     list.push({ id: `t-${month}-loy`, date: d(2), kind: 'expense', amount: 720, category: 'Logement', label: 'Loyer' });
     for (const [cat, n, avg, labels] of cats) {
       const count = Math.max(1, Math.round((n * lastDay) / 30));

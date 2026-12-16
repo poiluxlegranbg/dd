@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Minus, Plus, X } from 'lucide-react';
 
 /* ---------- Pastille d'icône colorée ---------- */
-export function Chip({ icon: Icon, color, size = 'md' }: { icon: LucideIcon; color: string; size?: 'sm' | 'md' | 'lg' }) {
+export function Chip({ icon: Icon, color, size = 'md' }: { icon: LucideIcon | (() => JSX.Element); color: string; size?: 'sm' | 'md' | 'lg' }) {
   return (
     <span className={`chip chip-${size}`} style={{ '--mc': color } as CSSProperties} aria-hidden="true">
       <Icon strokeWidth={2.2} />

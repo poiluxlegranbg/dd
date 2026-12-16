@@ -32,7 +32,7 @@ export const MODULES: Record<ModuleId, ModuleMeta> = {
   sport: { id: 'sport', route: 'sport', label: 'Sport', short: 'Sport', icon: Dumbbell, color: 'var(--c-sport)' },
   sleep: { id: 'sleep', route: 'sommeil', label: 'Sommeil', short: 'Sommeil', icon: Moon, color: 'var(--c-sleep)' },
   food: { id: 'food', route: 'alimentation', label: 'Alimentation', short: 'Repas', icon: Apple, color: 'var(--c-food)' },
-  journal: { id: 'journal', route: 'journal', label: 'Humeur & journal', short: 'Journal', icon: NotebookPen, color: 'var(--c-journal)' },
+  journal: { id: 'journal', route: 'journal', label: 'Ma journée', short: 'Journée', icon: NotebookPen, color: 'var(--c-journal)' },
   goals: { id: 'goals', route: 'objectifs', label: 'Objectifs', short: 'Objectifs', icon: Target, color: 'var(--c-goals)' },
   money: { id: 'money', route: 'argent', label: 'Argent', short: 'Argent', icon: Wallet, color: 'var(--c-money)' },
   projects: { id: 'projects', route: 'projets', label: 'Projets', short: 'Projets', icon: FolderKanban, color: 'var(--c-projects)' },

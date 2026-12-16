@@ -1,9 +1,10 @@
 import { useState, type CSSProperties } from 'react';
-import { ArrowDown, ArrowUp, Check, EyeOff, Eye, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, EyeOff, Eye, Palette, SlidersHorizontal } from 'lucide-react';
 import { useApp } from '../app-context';
 import { DayWheel } from '../components/DayWheel';
 import { DateNav } from '../components/PageHead';
-import { Chip } from '../components/ui';
+import { Chip, Sheet } from '../components/ui';
+import { BackdropPicker, MotionToggle } from '../components/Backdrop';
 import { daySegments, getSettings, updateSettings, useDocs } from '../lib/data';
 import { MODULES } from '../lib/modules';
 import type { WidgetPref } from '../lib/types';
@@ -16,7 +17,7 @@ function greeting(name: string) {
 }
 
 export function Dashboard() {
-  const { date, go } = useApp();
+  const { date, go, openSheet } = useApp();
   const docs = useDocs();
   const s = getSettings(docs);
   const { segments, score } = daySegments(docs, date);
@@ -40,6 +41,24 @@ export function Dashboard() {
   return (
     <div className="dash">
       <section className="hero" aria-label="Résumé du jour">
+        <button
+          type="button"
+          className="icon-btn hero-bd"
+          aria-label="Changer le fond d'écran"
+          title="Fond d'écran"
+          onClick={() =>
+            openSheet((c) => (
+              <Sheet title="Fond d'écran" onClose={c}>
+                <div className="form">
+                  <BackdropPicker />
+                  <MotionToggle />
+                </div>
+              </Sheet>
+            ))
+          }
+        >
+          <Palette />
+        </button>
         <div className="hero-text">
           <h1>{greeting(s.name)}</h1>
           <DateNav />
@@ -82,7 +101,7 @@ export function Dashboard() {
         {visible.map((w, i) => {
           const W = WIDGETS[w.id];
           return (
-            <div className="grid-item" key={w.id}>
+            <div className={`grid-item gi-${w.id}`} key={w.id} style={{ '--i': i } as CSSProperties}>
               {editing ? (
                 <div className="edit-bar">
                   <span>{MODULES[w.id].label}</span>

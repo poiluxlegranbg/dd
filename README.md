@@ -5,20 +5,33 @@ Application web (installable sur téléphone) pour suivre au même endroit :
 | Domaine | Ce qu'on y fait |
 | --- | --- |
 | **Habitudes** | habitudes personnalisées (jours de la semaine, 1 à 5 fois par jour), séries 🔥, suivi sur 4 semaines, archivage |
-| **Sport** | séances (activité, durée, intensité, distance), objectif quotidien et hebdomadaire, historique, poids |
-| **Alimentation** | repas (petit-déj, déjeuner, dîner, collation), ressenti sain / équilibré / plaisir, calories facultatives, fruits & légumes |
-| **Hydratation** | verres en un geste, objectif quotidien, historique des prises, jours d'affilée |
-| **Sommeil** | coucher, réveil, qualité, moyenne, régularité, dette de sommeil |
-| **Humeur & journal** | humeur du jour, note libre enregistrée automatiquement, historique |
+| **Sport** | programme de la semaine (une séance ou repos par jour), séances avec muscles ciblés et exercices (séries × répétitions), mannequin musculaire, séance faite / manquée, exercices à cocher, assiduité, muscles travaillés, activités libres, poids |
+| **Alimentation** | calories, protéines, glucides et lipides par rapport aux objectifs, repas enregistrés (pré-écrits avec leurs apports) ajoutés en un geste, kcal estimées depuis les macros |
+| **Hydratation** | grande goutte qui se remplit, gourde (1 L) et verre (400 ml) en un geste, historique des prises, jours d'affilée |
+| **Sommeil** | frise de 20 h à 13 h : on glisse la lune (coucher) et le soleil (lever) ; heures dormies, qualité mauvais / moyen / bon, régularité, dette de sommeil |
+| **Ma journée** | une phrase pour décrire sa journée, enregistrée automatiquement, et l'historique des journées |
 | **Objectifs** | objectifs mesurables (cible, unité, échéance), progression, objectifs atteints |
-| **Argent** | dépenses et revenus par catégorie, budget mensuel, reste à dépenser, dépenses par jour |
+| **Argent** | courbe d'évolution du capital, focus du mois (gagné, dépensé par catégorie, part mise de côté), budget mensuel, opérations |
 | **Projets** | projets avec statut, échéance et liste de tâches |
 
 ## Les widgets
 
 L'accueil est un tableau de bord fait de **widgets** : chacun permet d'agir sans quitter l'accueil
-(boire un verre, cocher une habitude, ajouter une séance ou une dépense, avancer un objectif, cocher la
-prochaine tâche d'un projet…). Le bouton **Personnaliser** permet de les réordonner et d'en masquer.
+(remplir la goutte, placer sa nuit sur la frise, valider la séance du jour, ajouter un repas ou une dépense,
+avancer un objectif, cocher la prochaine tâche d'un projet…). Le bouton **Personnaliser** permet de les
+réordonner et d'en masquer.
+
+Le widget **Sport** a deux affichages : **Jour** (nom de la séance, exercices à faire et mannequin avec les
+muscles ciblés) et **Semaine** (un mannequin par jour : coloré et musclé si la séance a été faite, maigre et
+avachi si elle a été manquée).
+
+## Le style
+
+Cartes en **verre translucide** façon iPhone posées sur un **fond coloré animé**, au choix (bouton palette de
+l'accueil ou Réglages → Apparence) : **Aurore** (violet, bleu, rose), **Lagon** (turquoise, bleu),
+**Coucher de soleil** (orange, corail, rose), **Minuit** (bleu nuit) ou **Selon l'heure** (le fond change au fil
+de la journée). Chaque fond existe en clair et en sombre ; l'animation peut être coupée, et elle l'est
+automatiquement si le système demande de réduire les animations.
 
 En haut, la **roue du jour** résume les 5 domaines quotidiens (habitudes, eau, sport, sommeil,
 alimentation) : chaque pétale se remplit à mesure que l'objectif est atteint, et le centre donne le score du jour.
@@ -65,14 +78,16 @@ Un appui long sur son icône (Android) propose des raccourcis : boire un verre, 
 ```
 src/
   lib/          modèle de données, stockage + synchro, dates, formats, libellés, exemple
-  components/   éléments d'interface (anneau, barres, feuilles, formulaires, roue du jour)
+  components/   éléments d'interface (anneau, barres, courbe, goutte d'eau, frise du sommeil,
+                mannequin musculaire, fond animé, feuilles, formulaires, roue du jour)
   widgets/      les widgets de l'accueil
   pages/        une page par domaine + réglages
   App.tsx       navigation (barre latérale sur ordinateur, onglets + bouton « + » sur mobile)
 public/         manifeste PWA, service worker, icônes
 ```
 
-Stack : React 18, TypeScript, Vite, icônes Lucide, polices Inter et Outfit (embarquées, donc disponibles hors ligne).
+Stack : React 18, TypeScript, Vite, icônes Lucide. Sur iPhone et Mac l'app utilise les polices du système
+(SF Pro, SF Rounded) ; ailleurs Inter et Outfit, embarquées donc disponibles hors ligne.
 
 Les couleurs des domaines viennent d'une palette vérifiée pour le daltonisme : les pétales voisins de la roue
 restent distinguables, et chaque couleur est toujours accompagnée d'un libellé.
