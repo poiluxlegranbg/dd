@@ -1,0 +1,23 @@
+{
+  "name": "Équilibre — suivi d'habitudes",
+  "short_name": "Équilibre",
+  "description": "Sport, alimentation, hydratation, sommeil, objectifs, argent et projets au même endroit.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f3ef",
+  "theme_color": "#f4f3ef",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Boire un verre", "url": "./#hydratation" },
+    { "name": "Mes habitudes", "url": "./#habitudes" },
+    { "name": "Ajouter une dépense", "url": "./#argent" }
+  ]
+}
