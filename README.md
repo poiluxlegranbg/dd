@@ -5,13 +5,13 @@ Application web (installable sur téléphone) pour suivre au même endroit :
 | Domaine | Ce qu'on y fait |
 | --- | --- |
 | **Habitudes** | habitudes personnalisées (jours de la semaine, 1 à 5 fois par jour), séries 🔥, suivi sur 4 semaines, archivage |
-| **Sport** | programme de la semaine (une séance ou repos par jour), séances avec muscles ciblés et exercices (séries × répétitions), mannequin musculaire, séance faite / manquée, exercices à cocher, assiduité, muscles travaillés, activités libres, poids |
-| **Alimentation** | calories, protéines, glucides et lipides par rapport aux objectifs, repas enregistrés (pré-écrits avec leurs apports) ajoutés en un geste, kcal estimées depuis les macros |
+| **Sport** | programme de la semaine (une séance ou repos par jour, dont une séance exemple full body), séances avec muscles ciblés et exercices (séries × répétitions), mannequin animé, séance faite / manquée, exercices à cocher, assiduité, muscles travaillés, activités libres, poids |
+| **Alimentation** | calories, protéines, glucides et lipides par rapport aux objectifs (jauges flamme, pilon, bonbon et bouteille d'huile qui se remplissent), repères par repas (petit-déj, midi, goûter, dîner), repas enregistrés (pré-écrits avec leurs apports) ajoutés en un geste, kcal estimées depuis les macros |
 | **Hydratation** | grande goutte qui se remplit, gourde (1 L) et verre (400 ml) en un geste, historique des prises, jours d'affilée |
-| **Sommeil** | frise de 20 h à 13 h : on glisse la lune (coucher) et le soleil (lever) ; heures dormies, qualité mauvais / moyen / bon, régularité, dette de sommeil |
+| **Sommeil** | frise de 20 h à 13 h avec les dates de la veille et du matin : on glisse la lune (coucher) et le soleil (lever), puis on confirme avec « Ajouter ma nuit » ; heures dormies, qualité mauvais / moyen / bon, régularité, dette de sommeil |
 | **Ma journée** | une phrase pour décrire sa journée, enregistrée automatiquement, et l'historique des journées |
 | **Objectifs** | objectifs mesurables (cible, unité, échéance), progression, objectifs atteints |
-| **Argent** | courbe d'évolution du capital, focus du mois (gagné, dépensé par catégorie, part mise de côté), budget mensuel, opérations |
+| **Argent** | courbe d'évolution du capital, focus du mois (gagné, dépensé par catégorie, part mise de côté), taux d'épargne (tirelire), dépenses fixes et variables, comparaison avec le mois dernier à la même date, budget mensuel, opérations |
 | **Projets** | projets avec statut, échéance et liste de tâches |
 
 ## Les widgets
@@ -22,8 +22,8 @@ avancer un objectif, cocher la prochaine tâche d'un projet…). Le bouton **Per
 réordonner et d'en masquer.
 
 Le widget **Sport** a deux affichages : **Jour** (nom de la séance, exercices à faire et mannequin avec les
-muscles ciblés) et **Semaine** (un mannequin par jour : coloré et musclé si la séance a été faite, maigre et
-avachi si elle a été manquée).
+muscles ciblés) et **Semaine** (un mannequin par jour : coloré, musclé et bras levés si la séance a été faite,
+mains sur les hanches si elle est à faire, maigre, gris et avachi si elle a été manquée, endormi les jours de repos).
 
 ## Le style
 
@@ -79,7 +79,7 @@ Un appui long sur son icône (Android) propose des raccourcis : boire un verre, 
 src/
   lib/          modèle de données, stockage + synchro, dates, formats, libellés, exemple
   components/   éléments d'interface (anneau, barres, courbe, goutte d'eau, frise du sommeil,
-                mannequin musculaire, fond animé, feuilles, formulaires, roue du jour)
+                mannequin musculaire, jauges repas, tirelire, fond animé, feuilles, formulaires, roue du jour)
   widgets/      les widgets de l'accueil
   pages/        une page par domaine + réglages
   App.tsx       navigation (barre latérale sur ordinateur, onglets + bouton « + » sur mobile)

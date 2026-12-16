@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check, ChevronRight, Flame, Plus, TrendingUp, Undo2, X } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, ChevronRight, CloudMoon, CloudRain, Equal, Flame, Lock, Plus, Sparkles, TrendingUp, Undo2, X } from 'lucide-react';
 import { useApp } from '../app-context';
-import { Chip, Progress, Ring, Segmented } from '../components/ui';
+import { Chip, Progress, Segmented } from '../components/ui';
 import { Body } from '../components/Body';
 import { BottleIcon, GlassIcon, WaterDrop } from '../components/WaterDrop';
 import { SleepTimeline } from '../components/SleepTimeline';
 import { LineChart, type LinePoint } from '../components/LineChart';
 import { SpendBreakdown } from '../components/Spend';
+import { FoodGauge, type GaugeKind } from '../components/FoodGauge';
+import { PiggyGauge } from '../components/MoneyViz';
 import { CapitalForm, GoalForm, HabitForm, MealForm, ProjectForm, TxForm, WorkoutForm } from '../components/forms';
 import {
   addWater,
@@ -23,6 +25,8 @@ import {
   habitsForDay,
   macroTotals,
   moneyTotals,
+  monthCompare,
+  monthStats,
   projectProgress,
   sessionFor,
   setGoals,
@@ -36,11 +40,11 @@ import {
   waterTotal,
   type TrainingState,
 } from '../lib/data';
-import { addDays, DOW_SHORT, dowShort, lastDays, minToTime, monthLabel, monthOf, relativeDay, shortDate, shortMonth, startOfWeek, timeToMin, todayKey } from '../lib/date';
+import { addDays, DOW_SHORT, dowShort, lastDays, minToTime, monthLabel, monthOf, relativeDay, shortDate, shortMonth, sleepHours, startOfWeek, timeToMin, todayKey } from '../lib/date';
 import { hours, int, liters, money, num } from '../lib/format';
-import { MACROS, SLEEP_Q3, sleepQ3 } from '../lib/labels';
+import { SLEEP_Q3, sleepQ3 } from '../lib/labels';
 import { MODULES } from '../lib/modules';
-import type { Goal, Habit, ModuleId } from '../lib/types';
+import type { Goal, Habit, ModuleId, Settings } from '../lib/types';
 
 /* ---------- Carte de widget ---------- */
 export function WidgetCard({ id, aside, children, className = '' }: { id: ModuleId; aside?: ReactNode; children: ReactNode; className?: string }) {
@@ -195,39 +199,128 @@ function WaterWidget() {
 }
 
 /* ---------- Sommeil : la frise ---------- */
+const Q_ICON = { 2: CloudRain, 3: CloudMoon, 4: Sparkles } as const;
+
 export function QualityPick({ value, onChange }: { value: number; onChange: (q: number) => void }) {
   return (
     <div className="q3" role="radiogroup" aria-label="Qualité du sommeil">
-      {SLEEP_Q3.map((q) => (
-        <button type="button" key={q.value} role="radio" aria-checked={value === q.value} className={`q-${q.value}${value === q.value ? ' on' : ''}`} onClick={() => onChange(q.value)}>
-          {q.label}
-        </button>
-      ))}
+      {SLEEP_Q3.map((q) => {
+        const Icon = Q_ICON[q.value as 2 | 3 | 4];
+        return (
+          <button type="button" key={q.value} role="radio" aria-checked={value === q.value} className={`q-${q.value}${value === q.value ? ' on' : ''}`} onClick={() => onChange(q.value)}>
+            <Icon aria-hidden="true" />
+            {q.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
+/** Nombre qui défile jusqu'à sa nouvelle valeur. */
+export function useTween(value: number, ms = 500) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = performance.now();
+    const a = from.current;
+    if (a === value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      from.current = value;
+      setShown(value);
+      return;
+    }
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - start) / ms);
+      const v = a + (value - a) * (1 - Math.pow(1 - k, 3));
+      from.current = v;
+      setShown(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, ms]);
+  return shown;
+}
+
 export function SleepNight({ date }: { date: string }) {
+  const { undoable } = useApp();
   const docs = useDocs();
   const s = getSettings(docs);
-  const day = getDay(docs, date);
-  const cur = day.sleep;
+  const saved = getDay(docs, date).sleep;
   const defBed = s.bedtime || '23:00';
   const defWake = minToTime(timeToMin(defBed) + s.sleepGoal * 60);
-  const bed = cur?.bed || defBed;
-  const wake = cur?.wake || defWake;
-  const h = cur ? sleepOf(day) : 0;
-  const save = (b: string, w: string) => updateDay(date, (d) => ({ ...d, sleep: { quality: 3, ...d.sleep, bed: b, wake: w } }));
-  const setQ = (q: number) => updateDay(date, (d) => ({ ...d, sleep: { bed, wake, ...d.sleep, quality: q } }));
+  const base = { bed: saved?.bed || defBed, wake: saved?.wake || defWake, q: saved ? sleepQ3(saved.quality) : 0 };
+  const [draft, setDraft] = useState(base);
+  const [touched, setTouched] = useState(false);
+  const [flash, setFlash] = useState(0);
+  const sig = `${date}|${saved?.bed}|${saved?.wake}|${saved?.quality}|${defBed}|${s.sleepGoal}`;
+  useEffect(() => {
+    setDraft(base);
+    setTouched(false);
+  }, [sig]);
+  const dirty = !saved || draft.bed !== saved.bed || draft.wake !== saved.wake || draft.q !== sleepQ3(saved.quality);
+  const h = sleepHours(draft.bed, draft.wake);
+  const shown = useTween(h);
+  const add = () => {
+    undoable(['day-' + date], saved ? 'Nuit mise à jour' : 'Nuit ajoutée', () =>
+      updateDay(date, (d) => ({ ...d, sleep: { ...d.sleep, bed: draft.bed, wake: draft.wake, quality: draft.q || 3 } })),
+    );
+    setFlash((n) => n + 1);
+  };
+  const status = !saved
+    ? touched
+      ? 'à confirmer avec « Ajouter »'
+      : 'Glisse la lune et le soleil'
+    : dirty
+      ? 'modifié · pas encore enregistré'
+      : h >= s.sleepGoal
+        ? 'de sommeil · objectif atteint'
+        : `de sommeil · objectif ${hours(s.sleepGoal)}`;
   return (
-    <div className="night">
-      <SleepTimeline bed={bed} wake={wake} ghost={!cur} onChange={save} />
+    <div className={`night${saved && !dirty ? ' saved' : ''}`}>
+      <SleepTimeline
+        date={date}
+        bed={draft.bed}
+        wake={draft.wake}
+        ghost={!saved && !touched}
+        onChange={(bed, wake) => {
+          setDraft((d) => ({ ...d, bed, wake }));
+          setTouched(true);
+        }}
+      />
       <div className="night-foot">
         <p className="night-h">
-          <b className="big">{cur ? hours(h) : '–'}</b>
-          <span className="muted small">{cur ? (h >= s.sleepGoal ? 'de sommeil · objectif atteint' : `de sommeil · objectif ${hours(s.sleepGoal)}`) : 'Glisse la lune et le soleil'}</span>
+          <b className={`big${!saved && !touched ? ' dim' : ''}`}>{hours(shown)}</b>
+          <span className="muted small">{status}</span>
         </p>
-        <QualityPick value={cur ? sleepQ3(cur.quality) : 0} onChange={setQ} />
+        <QualityPick
+          value={draft.q}
+          onChange={(q) => {
+            setDraft((d) => ({ ...d, q }));
+            setTouched(true);
+          }}
+        />
+      </div>
+      <div className="night-actions">
+        {dirty ? (
+          <>
+            <button type="button" className={`btn night-add${touched ? ' ready' : ''}`} onClick={add}>
+              {saved ? <Check strokeWidth={3} /> : <Plus strokeWidth={3} />}
+              {saved ? 'Mettre à jour' : 'Ajouter ma nuit'}
+            </button>
+            {saved ? (
+              <button type="button" className="btn ghost small" onClick={() => setDraft(base)}>
+                Annuler
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <span className="night-ok" role="status" key={flash}>
+            <Check strokeWidth={3} aria-hidden="true" /> Nuit enregistrée
+          </span>
+        )}
+        {flash ? <span key={`b${flash}`} className="night-burst" aria-hidden="true" /> : null}
       </div>
     </div>
   );
@@ -364,32 +457,38 @@ function SportWidget() {
 }
 
 /* ---------- Alimentation : calories + macros ---------- */
-export function MacroSummary({ date, ring = 120 }: { date: string; ring?: number }) {
+export const GAUGES: { kind: GaugeKind; label: string; unit: string; goal: (s: Settings) => number }[] = [
+  { kind: 'kcal', label: 'Calories', unit: 'kcal', goal: (s) => s.kcalGoal },
+  { kind: 'protein', label: 'Protéines', unit: 'g', goal: (s) => s.proteinGoal },
+  { kind: 'carbs', label: 'Glucides', unit: 'g', goal: (s) => s.carbsGoal },
+  { kind: 'fat', label: 'Lipides', unit: 'g', goal: (s) => s.fatGoal },
+];
+
+export function MacroSummary({ date, size = 68 }: { date: string; size?: number }) {
   const docs = useDocs();
   const s = getSettings(docs);
   const t = macroTotals(getDay(docs, date));
-  const goals = { protein: s.proteinGoal, carbs: s.carbsGoal, fat: s.fatGoal };
   return (
-    <div className="food">
-      <Ring value={t.kcal / Math.max(1, s.kcalGoal)} color="var(--c-food)" size={ring} stroke={12}>
-        <b className="ring-big">{int(t.kcal)}</b>
-        <small>/ {int(s.kcalGoal)} kcal</small>
-      </Ring>
-      <ul className="macros">
-        {MACROS.map((m) => (
-          <li key={m.key}>
-            <div className="m-top">
-              <span>{m.label}</span>
-              <b>
-                {int(t[m.key])}
-                <small> / {goals[m.key]} g</small>
-              </b>
-            </div>
-            <Progress value={t[m.key] / Math.max(1, goals[m.key])} color={m.color} label={`${m.label} : ${int(t[m.key])} g sur ${goals[m.key]} g`} />
+    <ul className="gauges">
+      {GAUGES.map((g, i) => {
+        const goal = g.goal(s);
+        const v = t[g.kind];
+        return (
+          <li key={g.kind} className={`gauge g-${g.kind}`} style={{ '--i': i } as CSSProperties}>
+            <FoodGauge kind={g.kind} value={v} goal={goal} size={size} label={`${g.label} : ${int(v)} ${g.unit} sur ${int(goal)} ${g.unit}, ${Math.round((v / Math.max(1, goal)) * 100)} %`} />
+            <span className="g-label">{g.label}</span>
+            <b className="g-val">
+              {int(v)}
+              <small>
+                {' '}
+                / {int(goal)}
+                {g.unit === 'g' ? ' g' : ''}
+              </small>
+            </b>
           </li>
-        ))}
-      </ul>
-    </div>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -533,6 +632,46 @@ export function capitalPoints(series: { month: string; date: string; value: numb
   }));
 }
 
+/** Trois repères du mois : épargne, charges fixes, écart avec le mois dernier. */
+function MoneyInsights({ month }: { month: string }) {
+  const { today } = useApp();
+  const docs = useDocs();
+  const s = getSettings(docs);
+  const st = monthStats(getMonthTx(docs, month));
+  const cmp = monthCompare(docs, month, today);
+  const m = (v: number) => money(v, s.currency, false);
+  const d = cmp.cur.expense - cmp.prev.expense;
+  const pct = st.rate === null ? null : Math.round(st.rate * 100);
+  const prevShort = shortMonth(cmp.prevMonth);
+  if (!st.income && !st.expense) return null;
+  return (
+    <ul className="m-insights">
+      <li className={pct !== null && pct >= s.savingsGoal ? 'ok' : ''}>
+        <PiggyGauge rate={st.rate} goal={s.savingsGoal / 100} size={44} label={pct === null ? "Taux d'épargne : pas encore de revenus" : `Taux d'épargne : ${pct} %, objectif ${s.savingsGoal} %`} />
+        <span className="label">Épargne</span>
+        <b>{pct === null ? '–' : `${pct} %`}</b>
+      </li>
+      <li>
+        <span className="mi-ico fix" aria-hidden="true">
+          <Lock />
+        </span>
+        <span className="label">Fixes</span>
+        <b>{m(st.fixed)}</b>
+      </li>
+      <li className={d > 0.5 ? 'up' : d < -0.5 ? 'down' : ''}>
+        <span className="mi-ico trend" aria-hidden="true">
+          {d > 0.5 ? <ArrowUpRight /> : d < -0.5 ? <ArrowDownRight /> : <Equal />}
+        </span>
+        <span className="label">vs {prevShort}</span>
+        <b>
+          {Math.abs(d) < 0.5 ? '=' : `${d > 0 ? '+' : '−'}${m(Math.abs(d))}`}
+          <span className="sr"> de dépenses{cmp.partial ? ' à la même date' : ''}</span>
+        </b>
+      </li>
+    </ul>
+  );
+}
+
 function MoneyWidget() {
   const { date, today, openSheet } = useApp();
   const docs = useDocs();
@@ -576,6 +715,7 @@ function MoneyWidget() {
         </div>
         <SpendBreakdown list={list} currency={s.currency} />
       </div>
+      <MoneyInsights month={month} />
       <div className="w-foot end">
         <button type="button" className="btn ghost" onClick={() => openSheet((c) => <TxForm kind="income" date={date} onClose={c} />)}>
           <Plus /> Revenu

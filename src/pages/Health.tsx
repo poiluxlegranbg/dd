@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { Check, Copy, Dumbbell, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Candy, Check, Copy, Droplet, Drumstick, Dumbbell, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useApp } from '../app-context';
 import { MealForm, SavedMealForm, SessionForm, SleepForm, WorkoutForm, macroLine } from '../components/forms';
 import { Kpis, PageHead } from '../components/PageHead';
@@ -474,12 +474,42 @@ export function FoodPage() {
       <div className="cols">
         <section className="card wide">
           <h2 className="card-title">Ma journée · {relativeDay(date, today).toLowerCase()}</h2>
-          <MacroSummary date={date} ring={140} />
+          <MacroSummary date={date} size={96} />
           {MEAL_TYPES.map((mt) => {
             const items = day.meals.filter((m) => m.type === mt.value);
+            const mg = s.mealGoals[mt.value];
+            const mtot = macroTotals({ ...day, meals: items });
             return (
               <div key={mt.value} className="meal-group">
-                <h3>{mt.label}</h3>
+                <div className="mg-head">
+                  <h3>{mt.label}</h3>
+                  <span className="mg-kcal">
+                    <b>{int(mtot.kcal)}</b> / {int(mg.kcal)} kcal
+                  </span>
+                </div>
+                <span className={`mg-bar${mtot.kcal >= mg.kcal ? ' full' : ''}`} aria-hidden="true">
+                  <span style={{ width: `${Math.min(100, (mtot.kcal / Math.max(1, mg.kcal)) * 100)}%` }} />
+                </span>
+                <ul className="mg-macros" aria-label={`Repères du ${mt.label.toLowerCase()}`}>
+                  <li className={`p${mtot.protein >= mg.protein ? ' ok' : ''}`}>
+                    <Drumstick aria-hidden="true" />
+                    <span className="sr">Protéines : </span>
+                    {int(mtot.protein)}
+                    <small>/{mg.protein} g</small>
+                  </li>
+                  <li className={`c${mtot.carbs >= mg.carbs ? ' ok' : ''}`}>
+                    <Candy aria-hidden="true" />
+                    <span className="sr">Glucides : </span>
+                    {int(mtot.carbs)}
+                    <small>/{mg.carbs} g</small>
+                  </li>
+                  <li className={`f${mtot.fat >= mg.fat ? ' ok' : ''}`}>
+                    <Droplet aria-hidden="true" />
+                    <span className="sr">Lipides : </span>
+                    {int(mtot.fat)}
+                    <small>/{mg.fat} g</small>
+                  </li>
+                </ul>
                 {items.length ? (
                   <ul className="entries">
                     {items.map((m) => (

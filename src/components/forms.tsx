@@ -29,6 +29,7 @@ import { hours, int, num, parseNum } from '../lib/format';
 import {
   DISTANCE_SPORTS,
   EXPENSE_CATS,
+  FIXED_CATS,
   GOAL_CATS,
   INCOME_CATS,
   INTENSITY,
@@ -37,6 +38,7 @@ import {
   MUSCLE_LABEL,
   MUSCLES,
   PROJECT_STATUS,
+  SAVINGS_CAT,
   SLEEP_Q3,
   SPORT_TYPES,
   sleepQ3,
@@ -236,7 +238,7 @@ export function MealForm({ date, onClose, edit, initialType }: Close & { date: D
         <Field label="Qu'as-tu mangé ?">{(id) => <input id={id} value={name} placeholder="Ex. poulet, riz, brocolis" onChange={(e) => setName(e.target.value)} />}</Field>
         <MacroFields v={v} set={(k, val) => setV((cur) => ({ ...cur, [k]: val }))} />
         <p className="hint">
-          Objectifs du jour : {int(s.kcalGoal)} kcal · P {s.proteinGoal} g · G {s.carbsGoal} g · L {s.fatGoal} g
+          Repère pour ce repas : {int(s.mealGoals[type].kcal)} kcal · P {s.mealGoals[type].protein} g · G {s.mealGoals[type].carbs} g · L {s.mealGoals[type].fat} g
         </p>
         {!known ? (
           <label className="check-line">
@@ -442,6 +444,9 @@ export function TxForm({ onClose, edit, kind: kind0 = 'expense', date: date0 }: 
   const [kind, setKind] = useState<TxKind>(edit?.kind || kind0);
   const [amount, setAmount] = useState(edit ? String(edit.amount).replace('.', ',') : '');
   const [category, setCategory] = useState(edit?.category || (kind0 === 'income' ? INCOME_CATS[0] : 'Courses'));
+  // dépense fixe : proposée selon la catégorie tant qu'on ne l'a pas changée soi-même
+  const [fixedSet, setFixedSet] = useState<boolean | undefined>(edit?.fixed);
+  const fixed = fixedSet ?? FIXED_CATS.includes(category);
   const [label, setLabel] = useState(edit?.label || '');
   const [date, setDate] = useState(edit?.date || date0 || todayKey());
   const [err, setErr] = useState('');
@@ -451,7 +456,9 @@ export function TxForm({ onClose, edit, kind: kind0 = 'expense', date: date0 }: 
     const a = Math.round(parseNum(amount) * 100) / 100;
     if (!(a > 0)) return setErr('Indique un montant.');
     if (!date) return setErr('Indique une date.');
-    const tx: Transaction = { id: edit?.id || uid(), date, kind, amount: a, category: cats.includes(category) ? category : cats[0], label: label.trim() || category };
+    const cat = cats.includes(category) ? category : cats[0];
+    const tx: Transaction = { id: edit?.id || uid(), date, kind, amount: a, category: cat, label: label.trim() || category };
+    if (kind === 'expense' && cat !== SAVINGS_CAT && fixedSet !== undefined && fixedSet !== FIXED_CATS.includes(cat)) tx.fixed = fixedSet;
     if (edit) {
       const oldM = monthOf(edit.date);
       setMonthTx(oldM, getMonthTx(docs, oldM).filter((t) => t.id !== edit.id));
@@ -496,6 +503,14 @@ export function TxForm({ onClose, edit, kind: kind0 = 'expense', date: date0 }: 
           )}
         </Field>
         <Field label="Libellé">{(id) => <input id={id} value={label} placeholder="Ex. courses de la semaine" onChange={(e) => setLabel(e.target.value)} />}</Field>
+        {kind === 'expense' && category !== SAVINGS_CAT ? (
+          <label className="check-line">
+            <input type="checkbox" checked={fixed} onChange={(e) => setFixedSet(e.target.checked)} />
+            <span>Dépense fixe (revient chaque mois : loyer, abonnement…)</span>
+          </label>
+        ) : kind === 'expense' ? (
+          <p className="hint">Un virement vers l'épargne compte comme de l'argent mis de côté, pas comme une dépense.</p>
+        ) : null}
         {err ? <p className="error">{err}</p> : null}
       </form>
     </Sheet>

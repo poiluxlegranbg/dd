@@ -4,6 +4,7 @@ import { useApp } from '../app-context';
 import { CapitalForm, GoalForm, ProjectForm, TxForm } from '../components/forms';
 import { LineChart } from '../components/LineChart';
 import { SpendBreakdown } from '../components/Spend';
+import { FixedSplit, MonthCompare, SavingsRate } from '../components/MoneyViz';
 import { Kpis, PageHead } from '../components/PageHead';
 import { Bars, Empty, Progress, Segmented } from '../components/ui';
 import {
@@ -15,6 +16,8 @@ import {
   getSettings,
   goalProgress,
   moneyTotals,
+  monthCompare,
+  monthStats,
   projectProgress,
   setGoals,
   setProjects,
@@ -191,10 +194,6 @@ export function MoneyPage() {
   const t = moneyTotals(list);
   const prev = moneyTotals(getMonthTx(docs, addMonths(month, -1)));
   const cur = monthOf(todayKey());
-  const byCat = new Map<string, number>();
-  for (const x of list) if (x.kind === 'expense') byCat.set(x.category, (byCat.get(x.category) || 0) + x.amount);
-  const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
-  const maxCat = cats[0]?.[1] || 1;
   const nDays = month === cur ? Number(todayKey().slice(8)) : daysInMonth(month);
   const daily = Array.from({ length: daysInMonth(month) }, (_, i) => {
     const k = `${month}-${String(i + 1).padStart(2, '0')}`;
@@ -208,6 +207,9 @@ export function MoneyPage() {
   const yearAgo = series.length > 1 ? series[0].value : capital;
   const m = (v: number) => money(v, s.currency, false);
   const saved = t.income > 0 ? (t.income - t.expense) / t.income : 0;
+  const st = monthStats(list);
+  const cmp = monthCompare(docs, month, todayKey());
+  const prevName = monthLabel(cmp.prevMonth).replace(/ \d{4}$/, '').toLowerCase();
 
   return (
     <div className="page" style={style('var(--c-money)')}>
@@ -283,38 +285,32 @@ export function MoneyPage() {
         </div>
         <SpendBreakdown list={list} currency={s.currency} />
       </section>
+      <div className="cols">
+        <section className="card">
+          <h2 className="card-title">Mon épargne</h2>
+          <SavingsRate st={st} goalPct={s.savingsGoal} currency={s.currency} />
+        </section>
+        <section className="card wide">
+          <h2 className="card-title">Fixes et variables</h2>
+          <FixedSplit st={st} currency={s.currency} />
+        </section>
+      </div>
+      <section className="card">
+        <h2 className="card-title">Par rapport à {prevName}</h2>
+        <MonthCompare cmp={cmp} currency={s.currency} />
+      </section>
       <Kpis
         items={[
           { label: 'Reste du budget', value: money(s.monthlyBudget - t.expense, s.currency, false), note: `sur ${money(s.monthlyBudget, s.currency, false)}` },
-          { label: 'Dépenses', value: money(t.expense, s.currency, false), note: prev.expense ? `${t.expense >= prev.expense ? '+' : ''}${money(t.expense - prev.expense, s.currency, false)} vs mois dernier` : undefined },
-          { label: 'Solde', value: money(t.balance, s.currency, false), note: nDays ? `${money(t.expense / nDays, s.currency, false)} / jour dépensés` : undefined },
+          { label: 'Par jour', value: nDays ? money(t.expense / nDays, s.currency, false) : '–', note: 'dépensés en moyenne' },
+          { label: 'Mois dernier', value: money(prev.expense, s.currency, false), note: 'de dépenses au total' },
         ]}
       />
       <Progress value={t.expense / Math.max(1, s.monthlyBudget)} color={t.expense > s.monthlyBudget ? 'var(--bad)' : 'var(--c-money)'} label="Budget dépensé" />
-      <div className="cols">
-        <section className="card">
-          <h2 className="card-title">Par catégorie</h2>
-          {cats.length ? (
-            <ul className="hbars">
-              {cats.map(([c, v]) => (
-                <li key={c}>
-                  <span>{c}</span>
-                  <span className="hbar">
-                    <span style={{ width: `${(v / maxCat) * 100}%` }} />
-                  </span>
-                  <b>{money(v, s.currency, false)}</b>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Aucune dépense ce mois-ci.</p>
-          )}
-        </section>
-        <section className="card wide">
-          <h2 className="card-title">Dépenses par jour</h2>
-          <Bars data={daily} color="var(--c-money)" height={150} />
-        </section>
-      </div>
+      <section className="card">
+        <h2 className="card-title">Dépenses par jour</h2>
+        <Bars data={daily} color="var(--c-money)" height={150} />
+      </section>
       <section className="card">
         <h2 className="card-title">Opérations</h2>
         {byDate.size ? (

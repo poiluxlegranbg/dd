@@ -34,8 +34,10 @@ export interface Settings {
   proteinGoal: number; // g par jour
   carbsGoal: number; // g par jour
   fatGoal: number; // g par jour
+  mealGoals: Record<MealType, Required<Macros>>; // repères par repas
   fruitVegGoal: number; // portions par jour (ancien suivi, conservé)
   monthlyBudget: number;
+  savingsGoal: number; // part des revenus à mettre de côté, en %
   currency: string; // code ISO, ex. 'EUR'
   capitalStart: number; // capital à la date de départ
   capitalStartDate: DateKey | ''; // '' = pas encore renseigné
@@ -172,6 +174,7 @@ export interface Transaction {
   amount: number;
   category: string;
   label: string;
+  fixed?: boolean; // dépense fixe (revient chaque mois) ; absent = selon la catégorie
 }
 
 export type ProjectStatus = 'idea' | 'active' | 'paused' | 'done';

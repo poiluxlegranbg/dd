@@ -25,7 +25,7 @@ export function buildDemo(today: string): Record<string, unknown> {
   ];
   docs.habits = habits;
   const firstMonth = addMonths(monthOf(today), -4);
-  docs.settings = { ...DEFAULT_SETTINGS, name: '', v: 2, capitalStart: 5200, capitalStartDate: `${firstMonth}-01` };
+  docs.settings = { ...DEFAULT_SETTINGS, name: '', v: 3, capitalStart: 5200, capitalStartDate: `${firstMonth}-01` };
 
   const sports = [
     { type: 'Course', min: [25, 50], dist: [4, 9] },
@@ -113,7 +113,7 @@ export function buildDemo(today: string): Record<string, unknown> {
     ['Courses', 6, 55, ['Supermarché', 'Marché', 'Boulangerie']],
     ['Transport', 3, 30, ['Essence', 'Pass Navigo', 'Train']],
     ['Loisirs', 3, 35, ['Cinéma', 'Restaurant', 'Concert', 'Livre']],
-    ['Abonnements', 1, 15, ['Musique', 'Box internet', 'Salle de sport']],
+    ['Restaurants', 2, 28, ['Pizzeria', 'Sushi', 'Burger']],
     ['Santé', 1, 25, ['Pharmacie']],
     ['Shopping', 2, 45, ['Vêtements', 'Maison']],
   ];
@@ -124,7 +124,20 @@ export function buildDemo(today: string): Record<string, unknown> {
     const d = (n: number) => `${month}-${String(Math.min(lastDay, n)).padStart(2, '0')}`;
     list.push({ id: `t-${month}-sal`, date: d(1), kind: 'income', amount: 2350, category: 'Salaire', label: 'Salaire' });
     if (offset === -2) list.push({ id: `t-${month}-prime`, date: d(15), kind: 'income', amount: 600, category: 'Prime', label: 'Prime' });
-    list.push({ id: `t-${month}-loy`, date: d(2), kind: 'expense', amount: 720, category: 'Logement', label: 'Loyer' });
+    const fixed: [string, number, string, number][] = [
+      ['Logement', 720, 'Loyer', 2],
+      ['Épargne', 300, 'Virement livret A', 3],
+      ['Abonnements', 30, 'Box internet', 4],
+      ['Factures', 62, 'Électricité', 5],
+      ['Factures', 15, 'Forfait mobile', 6],
+      ['Assurances', 18, 'Assurance habitation', 8],
+      ['Abonnements', 35, 'Salle de sport', 10],
+      ['Abonnements', 11, 'Musique', 12],
+    ];
+    for (const [cat, amount, label, day] of fixed) {
+      if (offset === 0 && day > lastDay) continue;
+      list.push({ id: `t-${month}-${label}`, date: d(day), kind: 'expense', amount, category: cat, label });
+    }
     for (const [cat, n, avg, labels] of cats) {
       const count = Math.max(1, Math.round((n * lastDay) / 30));
       for (let i = 0; i < count; i++) {

@@ -1,15 +1,23 @@
-// Frise de la nuit, de 20 h à 13 h : un point pour le coucher, un point pour le lever.
-// Les points se déplacent au doigt, à la souris ou au clavier (pas de 15 min).
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+// Frise de la nuit, de 20 h à 13 h, dessinée comme un ciel : crépuscule, nuit étoilée, aube, matinée.
+// Un point (lune) pour le coucher, un point (soleil) pour le lever : ils se déplacent au doigt,
+// à la souris ou au clavier (pas de 15 min). Sous les heures, la date de la veille et celle du jour.
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { Moon, Sun } from 'lucide-react';
-import { minToTime, timeToMin } from '../lib/date';
+import { addDays, fromKey, minToTime, timeToMin } from '../lib/date';
+import type { DateKey } from '../lib/types';
 import { hours } from '../lib/format';
 
 const START = 20 * 60; // 20:00
 const SPAN = 17 * 60; // jusqu'à 13:00 le lendemain
+const MIDNIGHT = 4 * 60; // minuit, 4 h après le début
 const STEP = 15;
 const MIN_GAP = 30;
 const HOURS = Array.from({ length: 18 }, (_, i) => (20 + i) % 24);
+// étoiles de la partie nuit : [position en minutes depuis 20 h, hauteur en %, taille en px]
+const STARS: [number, number, number][] = [
+  [70, 22, 2], [120, 64, 1.5], [170, 34, 2.5], [215, 74, 1.5], [262, 20, 2], [300, 52, 1.5], [345, 30, 2.5],
+  [392, 70, 2], [440, 18, 1.5], [480, 46, 2], [520, 76, 1.5], [560, 26, 2], [600, 60, 1.5],
+];
 
 /** 'HH:MM' → minutes depuis 20:00 (0 … 1020). */
 export function toLine(t: string): number {
@@ -20,16 +28,26 @@ export function toLine(t: string): number {
 export const fromLine = (x: number) => minToTime(START + x);
 const snap = (x: number) => Math.max(0, Math.min(SPAN, Math.round(x / STEP) * STEP));
 
+const fmtDow = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' });
+const fmtDayMonth = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
+const dayParts = (key: DateKey) => {
+  const d = fromKey(key);
+  return { dow: fmtDow.format(d), day: d.getDate(), month: fmtDayMonth.format(d), long: d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) };
+};
+
 type Which = 'bed' | 'wake';
 
 export function SleepTimeline({
   bed,
   wake,
+  date,
   ghost,
   onChange,
 }: {
   bed: string;
   wake: string;
+  /** jour du réveil : la nuit va de la veille au soir à ce matin-là */
+  date: DateKey;
   /** vrai tant que la nuit n'est pas notée : points proposés, en transparence */
   ghost?: boolean;
   onChange: (bed: string, wake: string) => void;
@@ -43,6 +61,10 @@ export function SleepTimeline({
   useEffect(() => {
     if (!drag) setPos({ bed: toLine(bed), wake: toLine(wake) });
   }, [bed, wake, drag]);
+
+  const eve = dayParts(addDays(date, -1));
+  const morn = dayParts(date);
+  const dayOf = (x: number) => (x < MIDNIGHT ? eve : morn);
 
   const place = (which: Which, x: number, p = latest.current) => {
     const v = snap(x);
@@ -82,7 +104,7 @@ export function SleepTimeline({
   };
   // toucher la frise : le point le plus proche vient s'y placer
   const tapTrack = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return;
+    if ((e.target as HTMLElement).closest('.st-knob')) return;
     const x = xOf(e.clientX);
     const which: Which = Math.abs(x - pos.bed) <= Math.abs(x - pos.wake) ? 'bed' : 'wake';
     const next = place(which, x);
@@ -95,6 +117,7 @@ export function SleepTimeline({
   const handle = (which: Which) => {
     const x = pos[which];
     const t = fromLine(x);
+    const d = dayOf(x);
     const label = which === 'bed' ? 'Heure de coucher' : 'Heure de lever';
     return (
       <button
@@ -106,13 +129,14 @@ export function SleepTimeline({
         aria-valuemin={0}
         aria-valuemax={SPAN}
         aria-valuenow={x}
-        aria-valuetext={`${t.replace(':', ' h ')}${ghost ? ', non noté' : ''}`}
+        aria-valuetext={`${t.replace(':', ' h ')}, ${d.long}${ghost ? ', non noté' : ''}`}
         onPointerDown={down(which)}
         onPointerMove={move(which)}
         onPointerUp={up(which)}
         onPointerCancel={up(which)}
         onKeyDown={key(which)}
       >
+        <span className="st-halo" aria-hidden="true" />
         {which === 'bed' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
         <span className="st-time">{t}</span>
       </button>
@@ -122,19 +146,40 @@ export function SleepTimeline({
   return (
     <div className={`stl${ghost ? ' ghost' : ''}${drag ? ' dragging' : ''}`}>
       <div className="st-track" ref={track} onPointerDown={tapTrack}>
-        <div className="st-sky" aria-hidden="true" />
+        <div className="st-sky" aria-hidden="true">
+          {STARS.map(([x, y, s], i) => (
+            <i key={i} className="st-star" style={{ left: pct(x), top: `${y}%`, width: s, height: s, '--d': `${(i % 5) * 0.55}s` } as CSSProperties} />
+          ))}
+          <i className="st-cloud c1" />
+          <i className="st-cloud c2" />
+          <i className="st-midnight" style={{ left: pct(MIDNIGHT) }} />
+        </div>
         <div className="st-sleep" style={{ left: pct(pos.bed), width: pct(pos.wake - pos.bed) }} aria-hidden="true">
-          <span>{hours(dur)}</span>
+          <span className="st-dur">{hours(dur)}</span>
+          <span className="st-zz">
+            <i>z</i>
+            <i>z</i>
+            <i>z</i>
+          </span>
         </div>
         {handle('bed')}
         {handle('wake')}
       </div>
       <div className="st-hours" aria-hidden="true">
         {HOURS.map((h, i) => (
-          <span key={i} style={{ left: pct(i * 60) }} className={h % 2 ? 'odd' : ''}>
-            {h}
+          <span key={i} style={{ left: pct(i * 60) }} className={`${h % 2 ? 'odd' : ''}${h === 0 ? ' zero' : ''}`}>
+            {h === 0 ? '0 h' : h}
           </span>
         ))}
+      </div>
+      <div className="st-days" aria-hidden="true">
+        <span className="st-day eve" style={{ width: pct(MIDNIGHT) }}>
+          {eve.dow} {eve.day}
+        </span>
+        <span className="st-day morn" style={{ left: pct(MIDNIGHT), width: pct(SPAN - MIDNIGHT) }}>
+          {morn.dow} {morn.day}
+          <span className="st-month"> {morn.month}</span>
+        </span>
       </div>
     </div>
   );

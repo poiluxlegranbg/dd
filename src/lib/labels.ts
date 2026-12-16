@@ -8,8 +8,8 @@ export const INTENSITY: Record<1 | 2 | 3, string> = { 1: 'Douce', 2: 'Modérée'
 export const MEAL_TYPES: { value: MealType; label: string }[] = [
   { value: 'breakfast', label: 'Petit-déjeuner' },
   { value: 'lunch', label: 'Déjeuner' },
+  { value: 'snack', label: 'Goûter' },
   { value: 'dinner', label: 'Dîner' },
-  { value: 'snack', label: 'Collation' },
 ];
 export const MEAL_LABEL: Record<MealType, string> = Object.fromEntries(MEAL_TYPES.map((m) => [m.value, m.label])) as Record<MealType, string>;
 
@@ -20,7 +20,11 @@ export const QUALITY: { value: MealQuality; label: string }[] = [
 ];
 export const QUALITY_LABEL: Record<MealQuality, string> = { healthy: 'Sain', balanced: 'Équilibré', treat: 'Plaisir' };
 
-export const EXPENSE_CATS = ['Logement', 'Courses', 'Transport', 'Loisirs', 'Restaurants', 'Santé', 'Shopping', 'Abonnements', 'Épargne', 'Cadeaux', 'Autre'];
+export const EXPENSE_CATS = ['Logement', 'Factures', 'Assurances', 'Abonnements', 'Courses', 'Transport', 'Restaurants', 'Loisirs', 'Santé', 'Shopping', 'Cadeaux', 'Épargne', 'Autre'];
+/** Catégories de dépenses fixes par défaut (chaque opération peut être changée). */
+export const FIXED_CATS = ['Logement', 'Factures', 'Assurances', 'Abonnements'];
+/** Virements vers l'épargne : de l'argent mis de côté, pas dépensé. */
+export const SAVINGS_CAT = 'Épargne';
 export const INCOME_CATS = ['Salaire', 'Prime', 'Remboursement', 'Vente', 'Autre revenu'];
 
 export const GOAL_CATS: { value: GoalCategory; label: string }[] = [

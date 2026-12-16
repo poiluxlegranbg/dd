@@ -9,6 +9,7 @@ import { buildDemo } from '../lib/demo';
 import { todayKey } from '../lib/date';
 import { parseNum } from '../lib/format';
 import { MODULES } from '../lib/modules';
+import { MEAL_TYPES } from '../lib/labels';
 import { store } from '../lib/store';
 import type { Settings, Theme } from '../lib/types';
 
@@ -32,6 +33,73 @@ function NumField({ label, value, onSave, unit, hint, step = 1 }: { label: strin
         />
       )}
     </Field>
+  );
+}
+
+const MG_COLS = [
+  { key: 'kcal', label: 'kcal' },
+  { key: 'protein', label: 'Prot. (g)' },
+  { key: 'carbs', label: 'Gluc. (g)' },
+  { key: 'fat', label: 'Lip. (g)' },
+] as const;
+
+function MealCell({ value, label, onSave }: { value: number; label: string; onSave: (n: number) => void }) {
+  const [v, setV] = useState(String(value));
+  useEffect(() => setV(String(value)), [value]);
+  return (
+    <input
+      aria-label={label}
+      inputMode="numeric"
+      value={v}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={() => {
+        const n = Math.round(parseNum(v));
+        if (Number.isFinite(n) && n >= 0) onSave(n);
+        else setV(String(value));
+      }}
+    />
+  );
+}
+
+/** Repères par repas : calories et macros de chaque repas de la journée. */
+function MealGoals({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void }) {
+  const sum = (k: (typeof MG_COLS)[number]['key']) => MEAL_TYPES.reduce((a, mt) => a + s.mealGoals[mt.value][k], 0);
+  return (
+    <div className="meal-goals">
+      <h4 className="mg-title">Par repas</h4>
+      <div className="mg-grid" role="table" aria-label="Repères par repas">
+        <div role="row" className="mg-row head">
+          <span role="columnheader">Repas</span>
+          {MG_COLS.map((c) => (
+            <span role="columnheader" key={c.key}>
+              {c.label}
+            </span>
+          ))}
+        </div>
+        {MEAL_TYPES.map((mt) => (
+          <div role="row" className="mg-row" key={mt.value}>
+            <span role="rowheader">{mt.label}</span>
+            {MG_COLS.map((c) => (
+              <span role="cell" key={c.key}>
+                <MealCell
+                  value={s.mealGoals[mt.value][c.key]}
+                  label={`${mt.label}, ${c.label}`}
+                  onSave={(n) => set({ mealGoals: { ...s.mealGoals, [mt.value]: { ...s.mealGoals[mt.value], [c.key]: n } } })}
+                />
+              </span>
+            ))}
+          </div>
+        ))}
+        <div role="row" className="mg-row total">
+          <span role="rowheader">Total</span>
+          {MG_COLS.map((c) => (
+            <span role="cell" key={c.key}>
+              {sum(c.key).toLocaleString('fr-FR')}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -164,7 +232,10 @@ export function SettingsPage() {
               </select>
             )}
           </Field>
-          <NumField label="Budget mensuel" unit={s.currency} value={s.monthlyBudget} onSave={(n) => set({ monthlyBudget: Math.round(n) })} />
+          <div className="row2">
+            <NumField label="Budget mensuel" unit={s.currency} value={s.monthlyBudget} onSave={(n) => set({ monthlyBudget: Math.round(n) })} />
+            <NumField label="Épargne visée" unit="%" value={s.savingsGoal} hint="Part de tes revenus à mettre de côté" onSave={(n) => set({ savingsGoal: Math.min(90, Math.max(1, Math.round(n))) })} />
+          </div>
           <div className="row2">
             <NumField label="Capital de départ" unit={s.currency} value={s.capitalStart} onSave={(n) => set({ capitalStart: Math.round(n * 100) / 100, capitalStartDate: s.capitalStartDate || todayKey() })} />
             <Field label="À la date du">
@@ -190,6 +261,7 @@ export function SettingsPage() {
             <NumField label="Glucides" unit="g" value={s.carbsGoal} onSave={(n) => set({ carbsGoal: Math.max(1, Math.round(n)) })} />
             <NumField label="Lipides" unit="g" value={s.fatGoal} onSave={(n) => set({ fatGoal: Math.max(1, Math.round(n)) })} />
           </div>
+          <MealGoals s={s} set={set} />
           <h3 className="sub-title">Activité libre</h3>
           <div className="row3">
             <NumField label="Par jour" unit="min" value={s.sportDailyGoal} onSave={(n) => set({ sportDailyGoal: Math.max(5, Math.round(n)) })} />

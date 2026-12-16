@@ -17,7 +17,8 @@ import type {
   WidgetPref,
 } from './types';
 import { addDays, addMonths, daysInMonth, lastDays, monthOf, nowTime, sleepHours, startOfWeek, todayKey, weekday } from './date';
-import { clamp01, hours, liters } from './format';
+import { clamp01, hours, int, liters } from './format';
+import { FIXED_CATS, SAVINGS_CAT } from './labels';
 
 /* ------------------------------------------------------------------ */
 /* Valeurs par défaut                                                  */
@@ -34,12 +35,19 @@ export const DEFAULT_SETTINGS: Settings = {
   bedtime: '23:00',
   sportDailyGoal: 30,
   sportWeeklyGoal: 150,
-  kcalGoal: 2200,
-  proteinGoal: 140,
-  carbsGoal: 250,
-  fatGoal: 70,
+  kcalGoal: 3000,
+  proteinGoal: 130,
+  carbsGoal: 440,
+  fatGoal: 80,
+  mealGoals: {
+    breakfast: { kcal: 700, protein: 25, carbs: 105, fat: 20 },
+    lunch: { kcal: 800, protein: 40, carbs: 105, fat: 25 },
+    snack: { kcal: 550, protein: 20, carbs: 85, fat: 15 },
+    dinner: { kcal: 950, protein: 45, carbs: 145, fat: 20 },
+  },
   fruitVegGoal: 5,
   monthlyBudget: 1500,
+  savingsGoal: 20,
   currency: 'EUR',
   capitalStart: 0,
   capitalStartDate: '',
@@ -87,6 +95,20 @@ export const STARTER_PROGRAM: SportProgram = {
       ],
     },
     {
+      id: 's-full',
+      name: 'Séance exemple\u00a0: full body',
+      short: 'Full body',
+      muscles: ['quadriceps', 'fessiers', 'pecs', 'dos', 'epaules', 'abdos', 'triceps'],
+      exercises: [
+        { id: 'e23', name: 'Squat goblet', sets: 4, reps: '10' },
+        { id: 'e24', name: 'Pompes', sets: 4, reps: '12' },
+        { id: 'e25', name: 'Rowing haltère', sets: 4, reps: '10 / bras' },
+        { id: 'e26', name: 'Développé épaules haltères', sets: 3, reps: '12' },
+        { id: 'e27', name: 'Fentes arrière', sets: 3, reps: '10 / jambe' },
+        { id: 'e28', name: 'Gainage', sets: 3, reps: '45 s' },
+      ],
+    },
+    {
       id: 's-legs',
       name: 'Jambes & fessiers',
       short: 'Jambes',
@@ -123,7 +145,7 @@ export const STARTER_PROGRAM: SportProgram = {
       ],
     },
   ],
-  week: ['s-push', 's-pull', null, 's-legs', 's-core', 's-run', null],
+  week: ['s-push', 's-pull', 's-full', 's-legs', 's-core', 's-run', null],
 };
 
 export const EMPTY_DAY: DayLog = { water: [], habits: {}, meals: [], fruitVeg: 0, workouts: [] };
@@ -147,7 +169,15 @@ export function getSettings(docs: Docs): Settings {
     if (s.glassSize === 250) delete s.glassSize;
     if (!s.kcalGoal) delete s.kcalGoal;
   }
+  if (!s.v || s.v < 3) {
+    // version 2 : objectifs nutritionnels génériques → objectifs personnels (3 000 kcal, prise de masse)
+    delete s.kcalGoal;
+    delete s.proteinGoal;
+    delete s.carbsGoal;
+    delete s.fatGoal;
+  }
   const merged = { ...DEFAULT_SETTINGS, ...s };
+  merged.mealGoals = { ...DEFAULT_SETTINGS.mealGoals, ...(s.mealGoals || {}) };
   // widgets : on garde l'ordre choisi et on ajoute ceux qui manqueraient
   const known = (s.widgets || []).filter((w): w is WidgetPref => !!w && ALL_WIDGETS.includes(w.id));
   const missing = ALL_WIDGETS.filter((id) => !known.some((w) => w.id === id)).map((id) => ({ id, visible: true }));
@@ -205,7 +235,7 @@ export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toS
 
 export function updateSettings(patch: Partial<Settings>) {
   const cur = getSettings(store.getDocs());
-  store.set('settings', { ...cur, ...patch, v: 2 });
+  store.set('settings', { ...cur, ...patch, v: 3 });
 }
 
 export function setProgram(p: SportProgram) {
@@ -387,6 +417,7 @@ export function capitalSeries(docs: Docs, today: DateKey, months = 12) {
   for (let m = startMonth; m <= endMonth; m = addMonths(m, 1)) {
     for (const t of getMonthTx(docs, m)) {
       if (t.date < start || t.date > today) continue;
+      if (t.kind === 'expense' && t.category === SAVINGS_CAT) continue; // virement vers l'épargne : le capital ne bouge pas
       value += t.kind === 'income' ? t.amount : -t.amount;
     }
     const last = m === endMonth ? today : `${m}-${String(daysInMonth(m)).padStart(2, '0')}`;
@@ -415,21 +446,69 @@ export function daySegments(docs: Docs, date: DateKey): { segments: DaySegment[]
     { id: 'water', label: 'Hydratation', ratio: clamp01(water / s.waterGoal), detail: `${liters(water)} sur ${liters(s.waterGoal)}`, counted: true },
     { id: 'sport', label: 'Sport', ratio: sportRatio, detail: sportDetail, counted: !!tr.session || sport > 0 },
     { id: 'sleep', label: 'Sommeil', ratio: clamp01(sleep / s.sleepGoal), detail: sleep ? `${hours(sleep)} sur ${hours(s.sleepGoal)}` : 'nuit non notée', counted: true },
-    { id: 'food', label: 'Alimentation', ratio: foodScore(day, s), detail: `${Math.round(macros.kcal)} / ${s.kcalGoal} kcal`, counted: true },
+    { id: 'food', label: 'Alimentation', ratio: foodScore(day, s), detail: `${int(macros.kcal)} / ${int(s.kcalGoal)} kcal`, counted: true },
   ];
   const counted = segments.filter((x) => x.counted);
   const score = counted.reduce((a, x) => a + x.ratio, 0) / Math.max(1, counted.length);
   return { segments, score };
 }
 
+/** Totaux d'un mois. Les virements « Épargne » ne sont pas des dépenses : ils restent dans le solde mis de côté. */
 export function moneyTotals(list: Transaction[]) {
   let expense = 0;
   let income = 0;
+  let savings = 0;
   for (const t of list) {
-    if (t.kind === 'expense') expense += t.amount;
-    else income += t.amount;
+    if (t.kind === 'income') income += t.amount;
+    else if (t.category === SAVINGS_CAT) savings += t.amount;
+    else expense += t.amount;
   }
-  return { expense, income, balance: income - expense };
+  return { expense, income, savings, balance: income - expense };
+}
+
+export const isFixed = (t: Transaction) => t.kind === 'expense' && t.category !== SAVINGS_CAT && (t.fixed ?? FIXED_CATS.includes(t.category));
+
+/** Analyse d'un mois : épargne, fixes / variables, dépenses par catégorie (jusqu'à `upTo` inclus si donné). */
+export function monthStats(list: Transaction[], upTo?: DateKey) {
+  const l = upTo ? list.filter((t) => t.date <= upTo) : list;
+  const tot = moneyTotals(l);
+  let fixed = 0;
+  const cats = new Map<string, number>();
+  const varCats = new Map<string, number>();
+  const fixedItems: Transaction[] = [];
+  for (const t of l) {
+    if (t.kind !== 'expense' || t.category === SAVINGS_CAT) continue;
+    cats.set(t.category, (cats.get(t.category) || 0) + t.amount);
+    if (isFixed(t)) {
+      fixed += t.amount;
+      fixedItems.push(t);
+    } else varCats.set(t.category, (varCats.get(t.category) || 0) + t.amount);
+  }
+  fixedItems.sort((a, b) => b.amount - a.amount);
+  return {
+    ...tot,
+    fixed,
+    variable: tot.expense - fixed,
+    rate: tot.income > 0 ? tot.balance / tot.income : null,
+    cats,
+    varCats: [...varCats.entries()].sort((a, b) => b[1] - a[1]),
+    fixedItems,
+  };
+}
+
+/** Comparaison avec le mois précédent ; pour le mois en cours, à la même date du mois précédent. */
+export function monthCompare(docs: Docs, month: MonthKey, today: DateKey) {
+  const prevM = addMonths(month, -1);
+  const partial = month === monthOf(today);
+  const day = Number(today.slice(8));
+  const cut = partial ? `${prevM}-${String(Math.min(day, daysInMonth(prevM))).padStart(2, '0')}` : undefined;
+  const cur = monthStats(getMonthTx(docs, month), partial ? today : undefined);
+  const prev = monthStats(getMonthTx(docs, prevM), cut);
+  const names = new Set([...cur.cats.keys(), ...prev.cats.keys()]);
+  const rows = [...names]
+    .map((c) => ({ cat: c, cur: cur.cats.get(c) || 0, prev: prev.cats.get(c) || 0 }))
+    .sort((a, b) => Math.max(b.cur, b.prev) - Math.max(a.cur, a.prev));
+  return { prevMonth: prevM, partial, cut, cur, prev, rows };
 }
 
 export function projectProgress(p: Project): number {

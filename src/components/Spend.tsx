@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react';
 import { money } from '../lib/format';
 import type { Transaction } from '../lib/types';
+import { SAVINGS_CAT } from '../lib/labels';
 
 // ordre de couleurs validé pour le daltonisme (voisins bien distincts)
 const CAT_COLORS = ['var(--c-water)', 'var(--c-sport)', 'var(--c-sleep)', 'var(--c-habits)'];
@@ -12,7 +13,7 @@ export function spendParts(list: Transaction[], top = 4) {
   const byCat = new Map<string, number>();
   for (const t of list) {
     if (t.kind === 'income') income += t.amount;
-    else {
+    else if (t.category !== SAVINGS_CAT) {
       expense += t.amount;
       byCat.set(t.category, (byCat.get(t.category) || 0) + t.amount);
     }
