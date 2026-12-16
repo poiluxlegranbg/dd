@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowDownRight, ArrowUpRight, Check, ChevronRight, CloudMoon, CloudRain, Equal, Flame, Lock, Plus, Sparkles, TrendingUp, Undo2, X } from 'lucide-react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowDownRight, ArrowUpRight, Check, ChevronRight, CloudMoon, CloudRain, Coins, Equal, Flame, Lock, Plus, Rocket, Sparkles, Target, TrendingUp, Trophy, Undo2, X } from 'lucide-react';
 import { useApp } from '../app-context';
-import { Chip, Progress, Segmented } from '../components/ui';
+import { Chip, Segmented } from '../components/ui';
 import { Body } from '../components/Body';
 import { BottleIcon, GlassIcon, WaterDrop } from '../components/WaterDrop';
 import { SleepTimeline } from '../components/SleepTimeline';
 import { LineChart, type LinePoint } from '../components/LineChart';
-import { SpendBreakdown } from '../components/Spend';
+import { SpendDonut } from '../components/Spend';
+import { Confetti, useLive, useTween } from '../components/Fun';
+import { DayGlance, Ephemeride, JournalNote, WeekNotes } from '../components/Journal';
+import { bumpGoal, Deadline, GoalRow } from '../components/GoalViz';
+import { NextTask, projectColor, ProjectRing, TaskBlocks } from '../components/ProjectViz';
+import { store } from '../lib/store';
 import { FoodGauge, type GaugeKind } from '../components/FoodGauge';
 import { PiggyGauge } from '../components/MoneyViz';
 import { CapitalForm, GoalForm, HabitForm, MealForm, ProjectForm, TxForm, WorkoutForm } from '../components/forms';
@@ -20,7 +25,6 @@ import {
   getProgram,
   getProjects,
   getSettings,
-  goalProgress,
   habitStreak,
   habitsForDay,
   macroTotals,
@@ -40,11 +44,11 @@ import {
   waterTotal,
   type TrainingState,
 } from '../lib/data';
-import { addDays, DOW_SHORT, dowShort, lastDays, minToTime, monthLabel, monthOf, relativeDay, shortDate, shortMonth, sleepHours, startOfWeek, timeToMin, todayKey } from '../lib/date';
-import { hours, int, liters, money, num } from '../lib/format';
+import { addDays, DOW_SHORT, dowShort, lastDays, minToTime, monthLabel, monthOf, relativeDay, shortMonth, sleepHours, startOfWeek, timeToMin, todayKey } from '../lib/date';
+import { hours, int, liters, money } from '../lib/format';
 import { SLEEP_Q3, sleepQ3 } from '../lib/labels';
 import { MODULES } from '../lib/modules';
-import type { Goal, Habit, ModuleId, Settings } from '../lib/types';
+import type { Habit, ModuleId, Project, Settings } from '../lib/types';
 
 /* ---------- Carte de widget ---------- */
 export function WidgetCard({ id, aside, children, className = '' }: { id: ModuleId; aside?: ReactNode; children: ReactNode; className?: string }) {
@@ -217,31 +221,7 @@ export function QualityPick({ value, onChange }: { value: number; onChange: (q: 
   );
 }
 
-/** Nombre qui défile jusqu'à sa nouvelle valeur. */
-export function useTween(value: number, ms = 500) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(value);
-  useEffect(() => {
-    const start = performance.now();
-    const a = from.current;
-    if (a === value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      from.current = value;
-      setShown(value);
-      return;
-    }
-    let raf = 0;
-    const step = (t: number) => {
-      const k = Math.min(1, (t - start) / ms);
-      const v = a + (value - a) * (1 - Math.pow(1 - k, 3));
-      from.current = v;
-      setShown(v);
-      if (k < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [value, ms]);
-  return shown;
-}
+export { useTween };
 
 export function SleepNight({ date }: { date: string }) {
   const { undoable } = useApp();
@@ -512,107 +492,67 @@ function FoodWidget() {
   );
 }
 
-/** Zone de texte enregistrée automatiquement après une pause de frappe. */
-export function JournalText({ date, rows = 3 }: { date: string; rows?: number }) {
-  const docs = useDocs();
-  const saved = getDay(docs, date).journal || '';
-  const [text, setText] = useState(saved);
-  const timer = useRef<number>();
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!focused.current) setText(saved);
-  }, [saved, date]);
-  const change = (v: string) => {
-    setText(v);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => updateDay(date, (d) => ({ ...d, journal: v.trim() ? v : undefined })), 500);
-  };
-  return (
-    <textarea
-      className="journal-text"
-      aria-label="Ma journée en quelques mots"
-      rows={rows}
-      value={text}
-      placeholder="Décris ta journée en une phrase…"
-      onFocus={() => (focused.current = true)}
-      onBlur={() => {
-        focused.current = false;
-        window.clearTimeout(timer.current);
-        if (text !== saved) updateDay(date, (d) => ({ ...d, journal: text.trim() ? text : undefined }));
-      }}
-      onChange={(e) => change(e.target.value)}
-    />
-  );
-}
-
 function JournalWidget() {
   const { date } = useApp();
   return (
     <WidgetCard id="journal">
-      <JournalText key={date} date={date} rows={4} />
+      <div className="jn-head">
+        <Ephemeride date={date} />
+        <div className="jn-side">
+          <DayGlance date={date} />
+          <WeekNotes date={date} />
+        </div>
+      </div>
+      <JournalNote key={date} date={date} rows={3} />
     </WidgetCard>
   );
-}
-
-export function goalStep(g: Goal): number {
-  const t = g.target;
-  if (t <= 30) return 1;
-  if (t <= 300) return 5;
-  if (t <= 3000) return 50;
-  return 100;
-}
-
-export function bumpGoal(list: Goal[], id: string, delta: number): Goal[] {
-  return list.map((g) => {
-    if (g.id !== id) return g;
-    const current = Math.max(0, Math.round((g.current + delta) * 100) / 100);
-    return { ...g, current, doneAt: current >= g.target ? g.doneAt || todayKey() : undefined };
-  });
 }
 
 function GoalsWidget() {
   const { openSheet, toast } = useApp();
   const docs = useDocs();
   const goals = getGoals(docs);
+  // un objectif atteint reste affiché (trophée, confettis) jusqu'au prochain passage sur l'accueil
+  const [won, setWon] = useState<Record<string, number>>({});
   const active = goals
-    .filter((g) => !g.doneAt)
+    .filter((g) => !g.doneAt || won[g.id])
     .sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'))
     .slice(0, 3);
   const doneCount = goals.filter((g) => g.doneAt).length;
+  const bump = (id: string, delta: number) => {
+    const next = bumpGoal(goals, id, delta);
+    setGoals(next);
+    const g = next.find((x) => x.id === id);
+    if (g?.doneAt && !goals.find((x) => x.id === id)?.doneAt) {
+      setWon((w) => ({ ...w, [id]: (w[id] || 0) + 1 }));
+      toast(`Objectif atteint : ${g.title} !`);
+    }
+  };
   return (
-    <WidgetCard id="goals" aside={goals.length ? <span className="w-count">{doneCount}/{goals.length} atteints</span> : null}>
+    <WidgetCard
+      id="goals"
+      aside={
+        goals.length ? (
+          <span className={`w-trophies${doneCount ? ' some' : ''}`} aria-label={`${doneCount} objectif${doneCount > 1 ? 's' : ''} atteint${doneCount > 1 ? 's' : ''} sur ${goals.length}`}>
+            <Trophy aria-hidden="true" />
+            {doneCount}/{goals.length}
+          </span>
+        ) : null
+      }
+    >
       {active.length ? (
         <ul className="glist">
-          {active.map((g) => {
-            const step = goalStep(g);
-            return (
-              <li key={g.id}>
-                <div className="gtop">
-                  <span className="gname">{g.title}</span>
-                  <button
-                    type="button"
-                    className="btn soft tiny"
-                    aria-label={`Ajouter ${step} ${g.unit} à ${g.title}`}
-                    onClick={() => {
-                      const next = bumpGoal(goals, g.id, step);
-                      setGoals(next);
-                      if (next.find((x) => x.id === g.id)?.doneAt) toast(`Objectif atteint : ${g.title} !`);
-                    }}
-                  >
-                    +{num(step)}
-                  </button>
-                </div>
-                <Progress value={goalProgress(g)} color="var(--c-goals)" label={g.title} />
-                <span className="muted small">
-                  {num(g.current)} / {num(g.target)} {g.unit}
-                  {g.deadline ? ` · avant le ${shortDate(g.deadline)}` : ''}
-                </span>
-              </li>
-            );
-          })}
+          {active.map((g) => (
+            <GoalRow key={g.id} g={g} onBump={(d) => bump(g.id, d)} cheer={won[g.id]} />
+          ))}
         </ul>
       ) : (
-        <p className="muted small">{goals.length ? 'Tous tes objectifs sont atteints. Bravo !' : 'Fixe-toi un premier objectif personnel.'}</p>
+        <div className="w-empty">
+          <span className="we-art goal" aria-hidden="true">
+            {goals.length ? <Trophy /> : <Target />}
+          </span>
+          <p className="muted small">{goals.length ? 'Tous tes objectifs sont atteints. Bravo !' : 'Fixe-toi un premier objectif personnel.'}</p>
+        </div>
       )}
       <button type="button" className="btn soft" onClick={() => openSheet((c) => <GoalForm onClose={c} />)}>
         <Plus /> Objectif
@@ -682,38 +622,50 @@ function MoneyWidget() {
   const current = series.length ? series[series.length - 1].value : 0;
   const t = moneyTotals(getMonthTx(docs, monthOf(today)));
   const m = (v: number) => money(v, s.currency, false);
+  const live = useLive();
+  const cap = useTween(live ? current : 0, 1100);
   return (
     <WidgetCard id="money">
-      {s.capitalStartDate ? (
-        <div className="cap">
-          <div className="cap-head">
-            <span className="label">Mon capital</span>
-            <b className="big">{m(current)}</b>
-            <span className={t.balance >= 0 ? 'delta up' : 'delta down'}>
-              {t.balance >= 0 ? '+' : '−'}
-              {m(Math.abs(t.balance))} ce mois-ci
+      <div className="mw">
+        {s.capitalStartDate ? (
+          <div className="cap">
+            <div className="cap-head">
+              <span className="label">
+                <span className="coin" aria-hidden="true">
+                  <Coins />
+                </span>
+                Mon capital
+              </span>
+              <b className="big" aria-label={m(current)}>
+                {m(Math.round(cap))}
+              </b>
+              <span className={t.balance >= 0 ? 'delta up' : 'delta down'}>
+                {t.balance >= 0 ? <ArrowUpRight aria-hidden="true" /> : <ArrowDownRight aria-hidden="true" />}
+                {t.balance >= 0 ? '+' : '−'}
+                {m(Math.abs(t.balance))} ce mois-ci
+              </span>
+            </div>
+            <LineChart data={capitalPoints(series, s.currency)} color="var(--c-money)" height={96} axis={false} format={m} label="Évolution de mon capital" />
+          </div>
+        ) : (
+          <button type="button" className="cap-empty" onClick={() => openSheet((c) => <CapitalForm onClose={c} />)}>
+            <TrendingUp aria-hidden="true" />
+            <span>
+              <b>Suivre l'évolution de mon capital</b>
+              <small>Indique ton capital de départ pour voir la courbe.</small>
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+        )}
+        <div className="month-focus">
+          <div className="mf-head">
+            <span className="label">{monthLabel(month)}</span>
+            <span className="mf-in">
+              Gagné <b>{m(moneyTotals(list).income)}</b>
             </span>
           </div>
-          <LineChart data={capitalPoints(series, s.currency)} color="var(--c-money)" height={96} axis={false} format={m} label="Évolution de mon capital" />
+          <SpendDonut list={list} currency={s.currency} />
         </div>
-      ) : (
-        <button type="button" className="cap-empty" onClick={() => openSheet((c) => <CapitalForm onClose={c} />)}>
-          <TrendingUp aria-hidden="true" />
-          <span>
-            <b>Suivre l'évolution de mon capital</b>
-            <small>Indique ton capital de départ pour voir la courbe.</small>
-          </span>
-          <ChevronRight aria-hidden="true" />
-        </button>
-      )}
-      <div className="month-focus">
-        <div className="mf-head">
-          <span className="label">{monthLabel(month)}</span>
-          <span className="mf-in">
-            Gagné <b>{m(moneyTotals(list).income)}</b>
-          </span>
-        </div>
-        <SpendBreakdown list={list} currency={s.currency} />
       </div>
       <MoneyInsights month={month} />
       <div className="w-foot end">
@@ -729,42 +681,75 @@ function MoneyWidget() {
 }
 
 function ProjectsWidget() {
-  const { openSheet, toast } = useApp();
+  const { openSheet, undoable, toast } = useApp();
   const docs = useDocs();
   const projects = getProjects(docs);
   const active = projects.filter((p) => p.status === 'active').slice(0, 3);
+  const [party, setParty] = useState<Record<string, number>>({});
+  // relu au moment d'enregistrer : la coche s'anime un instant avant
+  const save = (next: Project) => setProjects(getProjects(store.getDocs()).map((x) => (x.id === next.id ? next : x)));
   const completeTask = (pid: string, tid: string) => {
-    setProjects(projects.map((p) => (p.id === pid ? { ...p, tasks: p.tasks.map((t) => (t.id === tid ? { ...t, done: true, doneAt: todayKey() } : t)) } : p)));
-    toast('Tâche terminée');
+    const p = getProjects(store.getDocs()).find((x) => x.id === pid);
+    if (!p) return;
+    const next = { ...p, tasks: p.tasks.map((t) => (t.id === tid ? { ...t, done: true, doneAt: todayKey() } : t)) };
+    const all = next.tasks.every((t) => t.done);
+    undoable(['projects'], all ? `Toutes les tâches de « ${p.name} » sont faites !` : 'Tâche terminée', () => save(next));
+    if (all) setParty((x) => ({ ...x, [p.id]: (x[p.id] || 0) + 1 }));
+  };
+  const finish = (p: Project) => {
+    undoable(['projects'], `Projet terminé : ${p.name}`, () => save({ ...p, status: 'done' }));
+    toast(`Bravo, « ${p.name} » est terminé !`);
   };
   return (
     <WidgetCard id="projects" aside={projects.length ? <span className="w-count">{active.length} en cours</span> : null}>
       {active.length ? (
         <ul className="plist">
-          {active.map((p) => {
+          {active.map((p, i) => {
             const next = p.tasks.find((t) => !t.done);
             const ratio = projectProgress(p);
+            const color = projectColor(p, projects);
+            const done = p.tasks.filter((t) => t.done).length;
             return (
-              <li key={p.id}>
-                <div className="gtop">
-                  <span className="gname">{p.name}</span>
-                  <span className="muted small">{Math.round(ratio * 100)} %</span>
+              <li key={p.id} className={`pj${ratio >= 1 ? ' full' : ''}`} style={{ '--pc': color, '--i': i } as CSSProperties}>
+                <div className="pj-top">
+                  <ProjectRing ratio={ratio} color={color} />
+                  <div className="pj-txt">
+                    <b>{p.name}</b>
+                    <TaskBlocks tasks={p.tasks} />
+                    <small>
+                      {p.tasks.length ? `${done}/${p.tasks.length} tâche${p.tasks.length > 1 ? 's' : ''}` : 'Pas encore de tâche'}
+                      <Deadline date={p.deadline} />
+                    </small>
+                  </div>
+                  {party[p.id] ? (
+                    <span className="pj-party" key={party[p.id]}>
+                      <Confetti n={24} spread={1.4} />
+                    </span>
+                  ) : null}
                 </div>
-                <Progress value={ratio} color="var(--c-projects)" thin label={p.name} />
                 {next ? (
-                  <label className="next-task">
-                    <input type="checkbox" checked={false} onChange={() => completeTask(p.id, next.id)} />
-                    <span>{next.text}</span>
-                  </label>
-                ) : (
-                  <span className="muted small">Toutes les tâches sont faites.</span>
-                )}
+                  <NextTask key={next.id} task={next} color={color} onDone={() => completeTask(p.id, next.id)} />
+                ) : p.tasks.length ? (
+                  <div className="pj-done">
+                    <span>
+                      <Rocket aria-hidden="true" /> Toutes les tâches sont faites !
+                    </span>
+                    <button type="button" className="btn soft small" onClick={() => finish(p)}>
+                      <Check /> Terminer le projet
+                    </button>
+                  </div>
+                ) : null}
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="muted small">{projects.length ? 'Aucun projet en cours.' : 'Note tes projets et avance tâche par tâche.'}</p>
+        <div className="w-empty">
+          <span className="we-art proj" aria-hidden="true">
+            <Rocket />
+          </span>
+          <p className="muted small">{projects.length ? 'Aucun projet en cours.' : 'Note tes projets et avance tâche par tâche.'}</p>
+        </div>
       )}
       <button type="button" className="btn soft" onClick={() => openSheet((c) => <ProjectForm onClose={c} />)}>
         <Plus /> Projet

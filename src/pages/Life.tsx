@@ -28,7 +28,11 @@ import { addMonths, daysInMonth, diffDays, lastDays, monthLabel, monthOf, relati
 import { compactMoney, money, num, pct } from '../lib/format';
 import { GOAL_CAT_LABEL, PROJECT_STATUS, PROJECT_STATUS_LABEL } from '../lib/labels';
 import type { Project, ProjectStatus, Transaction } from '../lib/types';
-import { bumpGoal, capitalPoints, goalStep, JournalText } from '../widgets/Widgets';
+import { capitalPoints } from '../widgets/Widgets';
+import { bumpGoal, goalStep, GoalTrail } from '../components/GoalViz';
+import { projectColor, ProjectRing, TaskBlocks } from '../components/ProjectViz';
+import { catColor, catIcon, goalStyle } from '../lib/icons';
+import { DayGlance, Ephemeride, JournalNote, WeekNotes } from '../components/Journal';
 
 const style = (c: string) => ({ '--mc': c }) as CSSProperties;
 
@@ -44,10 +48,19 @@ export function JournalPage() {
   return (
     <div className="page" style={style('var(--c-journal)')}>
       <PageHead id="journal" sub="Une phrase pour résumer ta journée, et le plaisir de relire les précédentes." dated />
-      <section className="card">
+      <section className="card journal-day">
         <h2 className="card-title">{relativeDay(date, today)}</h2>
-        <JournalText key={date} date={date} rows={5} />
-        <p className="muted small">Enregistré automatiquement · {last30} jour{last30 > 1 ? 's' : ''} écrit{last30 > 1 ? 's' : ''} sur les 30 derniers.</p>
+        <div className="jn-head">
+          <Ephemeride date={date} />
+          <div className="jn-side">
+            <DayGlance date={date} />
+            <WeekNotes date={date} />
+          </div>
+        </div>
+        <JournalNote key={date} date={date} rows={5} />
+        <p className="muted small">
+          Le texte est gardé en brouillon tant que tu n’as pas appuyé sur « Ajouter ma note ». {last30} jour{last30 > 1 ? 's' : ''} écrit{last30 > 1 ? 's' : ''} sur les 30 derniers.
+        </p>
       </section>
       <section className="card">
         <h2 className="card-title">Mes journées</h2>
@@ -119,9 +132,17 @@ export function GoalsPage() {
             const step = goalStep(g);
             const left = g.deadline ? diffDays(today, g.deadline) : null;
             return (
-              <article key={g.id} className="card goal">
+              <article key={g.id} className={`card goal${g.doneAt ? ' won' : ''}`} style={{ '--gc': goalStyle(g.category).color } as CSSProperties}>
                 <div className="gtop">
-                  <span className="tag">{GOAL_CAT_LABEL[g.category]}</span>
+                  <span className="g-cat">
+                    <span className="gr-ico" aria-hidden="true">
+                      {(() => {
+                        const Icon = goalStyle(g.category).icon;
+                        return <Icon strokeWidth={2.3} />;
+                      })()}
+                    </span>
+                    {GOAL_CAT_LABEL[g.category]}
+                  </span>
                   <button type="button" className="icon-btn" aria-label={`Modifier ${g.title}`} onClick={() => openSheet((c) => <GoalForm edit={g} onClose={c} />)}>
                     <Pencil />
                   </button>
@@ -134,7 +155,7 @@ export function GoalsPage() {
                     / {num(g.target)} {g.unit}
                   </span>
                 </p>
-                <Progress value={goalProgress(g)} color="var(--c-goals)" label={g.title} />
+                <GoalTrail ratio={goalProgress(g)} color={goalStyle(g.category).color} done={!!g.doneAt} label={`${g.title} : ${num(g.current)} sur ${num(g.target)} ${g.unit}`} />
                 <div className="w-foot">
                   <span className="muted small">
                     {g.doneAt
@@ -321,7 +342,15 @@ export function MoneyPage() {
                 <ul className="entries">
                   {items.map((x) => (
                     <li key={x.id}>
-                      <button type="button" onClick={() => openSheet((c) => <TxForm edit={x} onClose={c} />)}>
+                      <button type="button" className="tx-btn" onClick={() => openSheet((c) => <TxForm edit={x} onClose={c} />)}>
+                        {(() => {
+                          const Icon = catIcon(x.category);
+                          return (
+                            <span className="dn-ico tx-ico" style={{ '--sc': catColor(x.category, x.kind === 'income') } as CSSProperties} aria-hidden="true">
+                              <Icon />
+                            </span>
+                          );
+                        })()}
                         <b>{x.label}</b>
                         <span className="muted">{x.category}</span>
                         <span className={x.kind === 'income' ? 'amount pos' : 'amount'}>
@@ -352,7 +381,7 @@ function ProjectCard({ p, projects }: { p: Project; projects: Project[] }) {
   const today = todayKey();
   const left = p.deadline ? diffDays(today, p.deadline) : null;
   return (
-    <article className="card project">
+    <article className="card project" style={{ '--pc': projectColor(p, projects) } as CSSProperties}>
       <div className="gtop">
         <span className={`tag st-${p.status}`}>{PROJECT_STATUS_LABEL[p.status]}</span>
         <button type="button" className="icon-btn" aria-label={`Modifier ${p.name}`} onClick={() => openSheet((c) => <ProjectForm edit={p} onClose={c} />)}>
@@ -361,11 +390,17 @@ function ProjectCard({ p, projects }: { p: Project; projects: Project[] }) {
       </div>
       <h3>{p.name}</h3>
       {p.description ? <p className="muted small">{p.description}</p> : null}
-      <div className="p-prog">
-        <Progress value={ratio} color="var(--c-projects)" label={`Avancement de ${p.name}`} />
-        <span className="small">
-          {p.tasks.filter((t) => t.done).length}/{p.tasks.length}
-        </span>
+      <div className="pj-top" role="group" aria-label={`Avancement de ${p.name} : ${Math.round(ratio * 100)} %`}>
+        <ProjectRing ratio={ratio} color={projectColor(p, projects)} size={60} />
+        <div className="pj-txt">
+          <TaskBlocks tasks={p.tasks} max={24} />
+          <small>
+            {(() => {
+              const n = p.tasks.filter((t) => t.done).length;
+              return p.tasks.length ? `${n} tâche${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''} sur ${p.tasks.length}` : 'Pas encore de tâche';
+            })()}
+          </small>
+        </div>
       </div>
       {p.deadline ? (
         <p className="muted small deadline">

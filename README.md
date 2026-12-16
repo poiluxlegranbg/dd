@@ -9,10 +9,10 @@ Application web (installable sur téléphone) pour suivre au même endroit :
 | **Alimentation** | calories, protéines, glucides et lipides par rapport aux objectifs (jauges flamme, pilon, bonbon et bouteille d'huile qui se remplissent), repères par repas (petit-déj, midi, goûter, dîner), repas enregistrés (pré-écrits avec leurs apports) ajoutés en un geste, kcal estimées depuis les macros |
 | **Hydratation** | grande goutte qui se remplit, gourde (1 L) et verre (400 ml) en un geste, historique des prises, jours d'affilée |
 | **Sommeil** | frise de 20 h à 13 h avec les dates de la veille et du matin : on glisse la lune (coucher) et le soleil (lever), puis on confirme avec « Ajouter ma nuit » ; heures dormies, qualité mauvais / moyen / bon, régularité, dette de sommeil |
-| **Ma journée** | une phrase pour décrire sa journée, enregistrée automatiquement, et l'historique des journées |
-| **Objectifs** | objectifs mesurables (cible, unité, échéance), progression, objectifs atteints |
-| **Argent** | courbe d'évolution du capital, focus du mois (gagné, dépensé par catégorie, part mise de côté), taux d'épargne (tirelire), dépenses fixes et variables, comparaison avec le mois dernier à la même date, budget mensuel, opérations |
-| **Projets** | projets avec statut, échéance et liste de tâches |
+| **Ma journée** | une page de carnet pour décrire sa journée, validée avec « Ajouter ma note » (brouillon gardé en attendant), éphéméride, résumé du jour en icônes (eau, sommeil, sport, repas, habitudes), jours écrits de la semaine et série en cours, historique des journées |
+| **Objectifs** | objectifs mesurables (cible, unité, échéance), icône et couleur par domaine, parcours avec repères 25 / 50 / 75 % jusqu'au drapeau, compte à rebours J-n, trophées et confettis quand l'objectif est atteint |
+| **Argent** | courbe d'évolution du capital, focus du mois (gagné, dépensé par catégorie, part mise de côté), taux d'épargne (tirelire), dépenses fixes et variables, comparaison avec le mois dernier à la même date, donut des dépenses par catégorie (une icône et une couleur par catégorie), budget mensuel, opérations |
+| **Projets** | projets avec statut, échéance et liste de tâches ; une couleur par projet, anneau d'avancement, une brique par tâche, prochaine tâche à cocher d'un geste |
 
 ## Les widgets
 
@@ -79,7 +79,8 @@ Un appui long sur son icône (Android) propose des raccourcis : boire un verre, 
 src/
   lib/          modèle de données, stockage + synchro, dates, formats, libellés, exemple
   components/   éléments d'interface (anneau, barres, courbe, goutte d'eau, frise du sommeil,
-                mannequin musculaire, jauges repas, tirelire, fond animé, feuilles, formulaires, roue du jour)
+                mannequin musculaire, jauges repas, tirelire, donut, carnet, parcours d'objectif,
+                anneau de projet, confettis, fond animé, feuilles, formulaires, roue du jour)
   widgets/      les widgets de l'accueil
   pages/        une page par domaine + réglages
   App.tsx       navigation (barre latérale sur ordinateur, onglets + bouton « + » sur mobile)
