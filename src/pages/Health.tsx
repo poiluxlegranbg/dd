@@ -5,7 +5,7 @@ import { MealForm, SavedMealForm, SleepForm, WorkoutForm, macroLine } from '../c
 import { Kpis, PageHead } from '../components/PageHead';
 import { Bars, Empty } from '../components/ui';
 import { GymTab } from './Gym';
-import { Pantheon } from '../components/Pantheon';
+import { PantheonHall } from '../components/Pantheon';
 import { MacroSummary, SleepNight, WaterPour } from '../widgets/Widgets';
 import {
   addWater,
@@ -98,7 +98,7 @@ export function SportPage() {
         </button>
       </div>
 
-      {tab === 'pantheon' ? <Pantheon /> : null}
+      {tab === 'pantheon' ? <PantheonHall onClose={() => setTab('muscu')} /> : null}
       {tab === 'muscu' ? (
         <>
           <Kpis

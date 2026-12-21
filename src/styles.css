@@ -10556,18 +10556,6 @@ li.pj {
 /* ===================================================================
    Panthéon : colonne grecque, rideaux rouges, campagne romaine au couchant
    =================================================================== */
-.ps {
-  position: relative;
-  overflow: hidden;
-  border-radius: 28px;
-  background: #2a1852;
-  box-shadow: 0 24px 50px -24px rgba(90, 10, 30, 0.7), inset 0 0 0 1px rgba(255, 214, 140, 0.35);
-}
-.ps-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
 .ps .mq {
   --mq-skin: #e9e4f2;
   --mq-skin-hi: #fffdf8;
@@ -10590,8 +10578,7 @@ li.pj {
 }
 .ps .ps-rays {
   transform-box: view-box;
-  transform-origin: 120px 268px;
-  animation: ru-spin 80s linear infinite;
+  animation: ru-spin 90s linear infinite;
 }
 .ps .ps-halo,
 .ps .ps-aura {
@@ -10736,8 +10723,8 @@ li.pj {
   letter-spacing: 2.4px;
 }
 .ps .ps-engr.title {
-  font-size: 10px;
-  letter-spacing: 2.2px;
+  font-size: 9px;
+  letter-spacing: 1.6px;
   fill: #8c6c4c;
 }
 .ps .ps-letter,
@@ -11347,5 +11334,557 @@ li.pj {
   }
   .runner.full .rn-list {
     margin: 10px 16px 16px 0;
+  }
+}
+
+/* ===================================================================
+   Panthéon plein écran : décor romain, rideaux, colonne et vitrine aux reliques
+   =================================================================== */
+.stage.hall {
+  background: #24144a;
+  color: #fff3d6;
+}
+.ph-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.ps-back {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ps-drapes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.ps-drape {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: clamp(54px, 13vw, 210px);
+}
+.ps-drape.l {
+  left: 0;
+}
+.ps-drape.r {
+  right: 0;
+}
+.ps-valance {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: clamp(50px, 8vh, 74px);
+}
+.ph-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ph-top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top)) clamp(14px, 4vw, 40px) 8px;
+}
+.ph-top .icon-btn {
+  color: #ffe9b8;
+  background: rgba(60, 6, 18, 0.55);
+  border: 1px solid rgba(240, 190, 90, 0.5);
+}
+.ph-title {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 700 clamp(20px, 5vw, 30px) 'Cinzel', 'Trajan Pro', Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffe39a;
+  text-shadow: 0 2px 0 #6a1a08, 0 0 16px rgba(255, 170, 40, 0.65);
+}
+.ph-title svg {
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  color: #f5c542;
+}
+.ph-btn {
+  min-height: 40px;
+}
+.ph-btn svg {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 560px) {
+  .ph-btn span {
+    display: none;
+  }
+  .ph-btn {
+    padding: 0 12px;
+  }
+}
+.ph-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 clamp(12px, 4vw, 40px) calc(24px + env(safe-area-inset-bottom));
+}
+.ph-mon {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  min-height: calc(74dvh - 70px);
+}
+.ps-mon {
+  display: block;
+  height: min(60dvh, 560px);
+  width: auto;
+  max-width: 100%;
+  overflow: visible;
+  animation: pop-in 0.7s var(--spring) both;
+}
+.ph-mon .pt-hud {
+  width: min(100%, 380px);
+  margin-top: 4px;
+}
+.ph-mon .pt-up {
+  display: grid;
+  gap: 6px;
+  font-weight: 750;
+}
+
+/* ---------- La vitrine ---------- */
+.cab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-top: 18px;
+  padding: 0 12px 0;
+  border-radius: 22px 22px 10px 10px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, #5b3420, #3d2114 60%, #2e180e);
+  border: 2px solid #c9932e;
+  box-shadow:
+    0 30px 60px -30px rgba(0, 0, 0, 0.8),
+    inset 0 0 0 4px #4a2a18,
+    inset 0 0 0 5px rgba(240, 190, 90, 0.55);
+  animation: up 0.6s var(--ease) 0.15s both;
+}
+.cab-crown {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: -20px -14px 8px;
+  padding: 10px 16px 12px;
+  border-radius: 18px 18px 6px 6px;
+  background: linear-gradient(180deg, #6e4128, #4a2a18);
+  border: 2px solid #c9932e;
+  box-shadow: 0 8px 16px -8px rgba(0, 0, 0, 0.6);
+}
+.cab-crown::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -16px;
+  width: 64px;
+  height: 18px;
+  transform: translateX(-50%);
+  clip-path: polygon(0 100%, 50% 0, 100% 100%);
+  background: linear-gradient(180deg, #e9b33a, #a8660a);
+}
+.cab-plate {
+  padding: 4px 18px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fff1b8, #f0b429 55%, #b9780e);
+  color: #4a2304;
+  font: 700 clamp(13px, 3.4vw, 16px) 'Cinzel', 'Trajan Pro', Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.cab-head {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cab-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.3);
+}
+.cab-tabs button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: #f3d9a4;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.cab-tabs button.on {
+  background: linear-gradient(180deg, #ffe08a, #e9a72a);
+  color: #3a1300;
+  box-shadow: 0 4px 12px -4px rgba(255, 170, 40, 0.8);
+}
+.cab-tabs svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.cab-tabs small {
+  padding: 0 7px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.2);
+  font-weight: 850;
+}
+.cab .pt-scale li {
+  background: rgba(0, 0, 0, 0.25);
+}
+.cab .pt-scale li.on {
+  background: var(--rk);
+}
+.cab-glass {
+  position: relative;
+  padding: 8px 4px 4px;
+  border-radius: 12px;
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.1) 0 8%, transparent 8% 30%, rgba(255, 255, 255, 0.06) 30% 34%, transparent 34%),
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 220, 150, 0.22), transparent 70%),
+    linear-gradient(180deg, #2a160c, #1e1009);
+  box-shadow: inset 0 0 0 1px rgba(240, 190, 90, 0.35), inset 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.cab-empty {
+  margin: 4px 8px 10px;
+  color: #f3d9a4;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.cab-shelves {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  column-gap: 0;
+  row-gap: 0;
+}
+.relic {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 0;
+  height: 232px;
+  padding: 8px 8px 22px;
+  border: 0;
+  background: none;
+  color: #fff3d6;
+  font: inherit;
+  cursor: pointer;
+  animation: up 0.5s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+/* l'étagère en bois sous chaque relique */
+.relic::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  background: linear-gradient(180deg, #8a5a34, #5b3420 45%, #3a1f12);
+  border-top: 1.5px solid #c9932e;
+  box-shadow: 0 6px 10px -4px rgba(0, 0, 0, 0.7);
+}
+.relic:focus-visible {
+  outline: 2px solid #ffd34d;
+  outline-offset: -4px;
+  border-radius: 12px;
+}
+.relic-bell {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 118px;
+  height: 128px;
+  border-radius: 60px 60px 10px 10px / 54px 54px 10px 10px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04) 30%, rgba(255, 255, 255, 0.02) 70%, rgba(255, 255, 255, 0.12));
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.3), inset 0 -10px 20px -10px rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  transition: transform 0.3s var(--spring);
+}
+.relic:hover .relic-bell,
+.relic:focus-visible .relic-bell {
+  transform: translateY(-4px) scale(1.03);
+}
+.relic-bell::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 18px;
+  height: 10px;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 2px 2px;
+  background: linear-gradient(180deg, #ffe08a, #b9780e);
+  z-index: 2;
+}
+.relic-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 60% at 50% 30%, color-mix(in srgb, var(--rk) 55%, transparent), transparent 75%);
+  animation: ps-breathe 4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.5s);
+}
+.relic.hot .relic-glow {
+  background: radial-gradient(70% 60% at 50% 30%, color-mix(in srgb, var(--rk) 70%, #ffd34d), transparent 75%);
+}
+.relic-bell .ath {
+  position: relative;
+  width: 140px;
+  height: auto;
+  margin-bottom: -4px;
+}
+.relic-bell .mq {
+  position: relative;
+  height: 104px;
+  width: auto;
+  margin-bottom: 2px;
+}
+.relic-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 42%, transparent 52%);
+  transform: translateX(-120%);
+  animation: pt-glint 6s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.5s);
+}
+.relic-base {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 104px;
+  padding: 5px 0 6px;
+  margin-top: -2px;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(90deg, #c7b8a6, #f6efe6 25%, #fffaf3 50%, #e8dccd 75%, #a8957f);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);
+}
+.relic-base .rk {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rk) 80%, transparent));
+}
+.relic-bar {
+  display: block;
+  width: 74px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(90, 60, 30, 0.25);
+  overflow: hidden;
+}
+.relic-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffb52e, #ff5a1f);
+}
+.relic-plaque {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0;
+  width: 100%;
+  margin-top: 6px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fff1b8, #e9b33a 55%, #b9780e);
+  color: #3a1a02;
+  text-align: center;
+  line-height: 1.15;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+.relic-plaque b {
+  overflow: hidden;
+  font: 700 12.5px 'Cinzel', 'Trajan Pro', Georgia, 'Times New Roman', serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.relic-plaque small {
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.8;
+}
+.relic.off .relic-bell {
+  filter: grayscale(0.8);
+  opacity: 0.6;
+}
+.bust {
+  cursor: default;
+}
+.cab-todo {
+  margin: 10px 6px 6px;
+}
+.cab-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid rgba(240, 190, 90, 0.5);
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.3);
+  color: #ffe9b8;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.cab-more svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.25s var(--ease);
+}
+.cab-more svg.up {
+  transform: rotate(180deg);
+}
+.cab-todo ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cab-todo li button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #b9ab99, #e8dccd 50%, #b9ab99);
+  color: #4a3420;
+  font: 700 12.5px 'Cinzel', 'Trajan Pro', Georgia, 'Times New Roman', serif;
+  cursor: pointer;
+}
+.cab-todo li svg {
+  width: 13px;
+  height: 13px;
+}
+.cab-feet {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 18px -14px;
+}
+.cab-feet i {
+  width: 34px;
+  height: 14px;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(180deg, #5b3420, #2e180e);
+  border: 2px solid #c9932e;
+  border-top: 0;
+}
+
+/* fiche d'une relique */
+.rl-sheet {
+  display: grid;
+  gap: 12px;
+}
+.rl-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 22px;
+  background: radial-gradient(90% 120% at 20% 30%, color-mix(in srgb, var(--rk) 26%, transparent), transparent 70%), color-mix(in srgb, var(--rk) 8%, var(--card));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rk) 35%, transparent);
+}
+.rl-fig {
+  flex: none;
+  width: 160px;
+}
+.rl-fig .ath {
+  width: 100%;
+  height: auto;
+}
+.rl-side {
+  display: grid;
+  gap: 6px;
+}
+.rl-var {
+  margin: 0;
+  font-weight: 750;
+}
+.rl-next {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.rl-next svg {
+  width: 15px;
+  height: 15px;
+  color: #ff7a1f;
+  vertical-align: -2px;
+}
+.rl-sheet .btn {
+  justify-self: start;
+}
+
+/* écran horizontal : la colonne à gauche, la vitrine à droite (qui défile seule) */
+@media (orientation: landscape) and (min-width: 820px) {
+  .ph-scroll {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .ph-body {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(300px, 0.75fr) minmax(0, 1.25fr);
+    padding-left: clamp(40px, 9vw, 150px);
+    padding-right: clamp(40px, 9vw, 150px);
+  }
+  .ph-mon {
+    min-height: 0;
+    align-content: end;
+    padding-bottom: 4px;
+  }
+  .ps-mon {
+    height: min(66dvh, 640px);
+  }
+  .cab {
+    min-height: 0;
+    margin: 22px 0 22px;
+  }
+  .cab-glass {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+/* téléphone / écran en hauteur : la barre du haut reste lisible quand on fait défiler la vitrine */
+@media not ((orientation: landscape) and (min-width: 820px)) {
+  .ph-top {
+    background: linear-gradient(180deg, #7a0a1c, #5a0812);
+    border-bottom: 2px solid #c9932e;
+    box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.7);
   }
 }
