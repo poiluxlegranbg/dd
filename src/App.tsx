@@ -5,7 +5,8 @@ import { Chip, Sheet } from './components/ui';
 import { Backdrop } from './components/Backdrop';
 import { BottleIcon, GlassIcon } from './components/WaterDrop';
 import { MealForm, ProjectForm, SleepForm, TxForm, WorkoutForm } from './components/forms';
-import { addWater, getSettings, useDocs, useSync } from './lib/data';
+import { addWater, getSettings, latestWeight, useDocs, useSync } from './lib/data';
+import { setGymBodyWeight } from './lib/gym';
 import { NAV, type Route } from './lib/modules';
 import { Dashboard } from './pages/Dashboard';
 import { HabitsPage } from './pages/Habits';
@@ -127,6 +128,8 @@ function AllSections({ onClose }: { onClose: () => void }) {
 function Shell() {
   const { route, go, openSheet } = useApp();
   useTheme();
+  // poids de corps pour les rangs de musculation (avant le rendu des pages)
+  setGymBodyWeight(latestWeight(useDocs()));
   const Page = PAGES[route];
   const tabs: { route: Route; label: string; icon: typeof Plus }[] = [
     { route: 'accueil', label: 'Accueil', icon: LayoutGrid },

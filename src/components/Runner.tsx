@@ -1,28 +1,40 @@
 // Écran « Lancer la séance » : le mannequin fait toute la séance avec nous.
-// Il montre chaque série (une animation = une répétition), se repose pendant les pauses,
-// et un grand chronomètre au centre décompte la série ou la récupération.
-// Sur le côté, une phrase verticale annonce le rang de l'exercice.
+// - Exercices en répétitions : il donne le rythme (une animation = une répétition) et le compteur
+//   de répétitions remplace le chrono ; à la fin de la série on note ce qu'on a vraiment fait.
+// - Exercices unilatéraux : côté droit, puis côté gauche (mannequin en miroir).
+// - Pendant la récup : la série est enregistrée et modifiable (répétitions, poids).
+// - À la fin : séance enregistrée, montée de rang (animation feu et or) puis récapitulatif en graphiques.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Check, Pause, Play, Plus, SkipBack, SkipForward, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeftRight, Check, Minus, Pause, Play, Plus, SkipBack, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
 import { useApp } from '../app-context';
-import { Athlete } from './Athlete';
-import { Confetti } from './Fun';
 import { clock, RankBadge, secText, Stage } from './GymBits';
-import { finishTraining } from '../lib/data';
-import { animOf, durationText, exText, isTimed, moveOf, RANK_INFO, rankIndex, rankOf, restOf, setSeconds, setsOf } from '../lib/gym';
-import type { DateKey, Rank, SessionPlan } from '../lib/types';
+import { GymScene, type SceneMode } from './GymScene';
+import { RankUp, type RankUpItem } from './RankUp';
+import { Recap } from './Recap';
+import { finishTraining, getProgram } from '../lib/data';
+import { animOf, durationText, exText, getBW, isTimed, isUni, moveOf, RANK_INFO, rankIndex, rankOf, restOf, setSeconds, setsOf, stepOf } from '../lib/gym';
+import { athleteOf, musclesOf, progressOf } from '../lib/progress';
+import { MUSCLE_LABEL } from '../lib/labels';
+import { store } from '../lib/store';
+import type { DateKey, Rank, SessionPlan, SetLog, WorkoutLog } from '../lib/types';
 
-type Kind = 'prep' | 'work' | 'rest' | 'switch';
-type Phase = { kind: Kind; ex: number; set: number; dur: number };
+type Kind = 'prep' | 'work' | 'side' | 'rest' | 'switch';
+type Side = 'D' | 'G';
+export type Phase = { kind: Kind; ex: number; set: number; dur: number; side?: Side };
 
 function buildPhases(s: SessionPlan): Phase[] {
   const out: Phase[] = [];
   s.exercises.forEach((ex, i) => {
     const m = moveOf(ex);
     const sets = setsOf(ex);
+    const uni = isUni(ex, m);
     out.push({ kind: 'prep', ex: i, set: 0, dur: i === 0 ? 8 : 5 });
     for (let j = 0; j < sets; j++) {
-      out.push({ kind: 'work', ex: i, set: j, dur: setSeconds(ex, m) });
+      if (uni) {
+        out.push({ kind: 'work', ex: i, set: j, dur: setSeconds(ex, m), side: 'D' });
+        out.push({ kind: 'side', ex: i, set: j, dur: 5, side: 'G' });
+        out.push({ kind: 'work', ex: i, set: j, dur: setSeconds(ex, m), side: 'G' });
+      } else out.push({ kind: 'work', ex: i, set: j, dur: setSeconds(ex, m) });
       if (j < sets - 1) out.push({ kind: 'rest', ex: i, set: j + 1, dur: restOf(ex, m) });
     }
     if (i < s.exercises.length - 1) out.push({ kind: 'switch', ex: i + 1, set: 0, dur: s.restBetween ?? 120 });
@@ -87,7 +99,33 @@ function useWakeLock(active: boolean) {
   }, [active]);
 }
 
-const KIND_LABEL: Record<Kind, string> = { prep: 'Prépare-toi', work: 'Effort', rest: 'Récup', switch: 'Récup' };
+const KIND_LABEL: Record<Kind, string> = { prep: 'Prépare-toi', work: 'Effort', side: 'Change de côté', rest: 'Récup', switch: 'Récup' };
+const SIDE_LABEL: Record<Side, string> = { D: 'Côté droit', G: 'Côté gauche' };
+const kg = (n: number) => String(n).replace('.', ',');
+
+/** Petit compteur − / + de la carte « ma série ». */
+function Mini({ label, value, onChange, step = 1, unit }: { label: string; value: number; onChange: (v: number) => void; step?: number; unit?: string }) {
+  return (
+    <span className="rn-mini" role="group" aria-label={label}>
+      <button type="button" aria-label={`Moins (${label})`} onClick={() => onChange(Math.max(0, Math.round((value - step) * 100) / 100))}>
+        <Minus strokeWidth={3} />
+      </button>
+      <b>
+        {kg(value)}
+        {unit ? <small>{unit}</small> : null}
+      </b>
+      <button type="button" aria-label={`Plus (${label})`} onClick={() => onChange(Math.round((value + step) * 100) / 100)}>
+        <Plus strokeWidth={3} />
+      </button>
+    </span>
+  );
+}
+
+export interface Finished {
+  minutes: number;
+  log: WorkoutLog;
+  ups: RankUpItem[];
+}
 
 export function Runner({ session, date, onClose }: { session: SessionPlan; date: DateKey; onClose: () => void }) {
   const { confirm } = useApp();
@@ -97,8 +135,11 @@ export function Runner({ session, date, onClose }: { session: SessionPlan; date:
   const [extra, setExtra] = useState(0);
   const [paused, setPaused] = useState<number | null>(null);
   const [now, setNow] = useState(() => performance.now());
-  const [done, setDone] = useState<{ minutes: number } | null>(null);
+  const [done, setDone] = useState<Finished | null>(null);
+  const [showRecap, setShowRecap] = useState(false);
   const [sound, setSound] = useState(true);
+  const [sets, setSets] = useState<SetLog[]>([]);
+  const [kgFix, setKgFix] = useState<Record<string, number>>({}); // poids corrigé pendant la séance
   const t0 = useRef(performance.now());
   const pausedTotal = useRef(0);
   const lastBeep = useRef(-1);
@@ -110,34 +151,127 @@ export function Runner({ session, date, onClose }: { session: SessionPlan; date:
   const move = moveOf(ex);
   const rank: Rank | undefined = rankOf(ex, move);
   const rkColor = rank ? RANK_INFO[rank].color : 'var(--c-sport)';
-  const sets = setsOf(ex);
+  const nSets = setsOf(ex);
   const dur = ph.dur + extra;
   const elapsed = Math.max(0, ((paused ?? now) - startAt) / 1000);
   const left = Math.max(0, dur - elapsed);
   const timed = isTimed(ex, move);
+  const uni = isUni(ex, move);
   const tempo = move?.tempo || 3;
   const reps = ex.nreps || parseInt(ex.reps || '', 10) || move?.def.reps || 0;
   const rep = Math.min(reps, Math.floor(elapsed / tempo) + 1);
 
+  /** La série qu'on quitte, avec les valeurs prévues (modifiables pendant la récup). */
+  const entryFor = useCallback(
+    (p: Phase, secsDone: number): SetLog => {
+      const x = session.exercises[p.ex];
+      const m = moveOf(x);
+      const t = isTimed(x, m);
+      const st = m ? stepOf(m, rankOf(x, m)) : undefined;
+      return {
+        ex: x.id,
+        ref: m?.id,
+        rank: m && !m.std ? rankOf(x, m) : undefined,
+        set: p.set,
+        side: p.side,
+        reps: t ? undefined : x.nreps || parseInt(x.reps || '', 10) || m?.def.reps || 0,
+        secs: t ? Math.max(1, Math.round(secsDone)) : undefined,
+        weight: kgFix[x.id] ?? x.weight ?? st?.kg,
+      };
+    },
+    [session, kgFix],
+  );
+
+  const finish = useCallback(
+    (all: SetLog[]) => {
+      const minutes = Math.max(1, Math.round((performance.now() - t0.current - pausedTotal.current) / 60000));
+      const docs0 = store.getDocs();
+      const before = progressOf(docs0);
+      const mBefore = musclesOf(docs0);
+      const aBefore = athleteOf(docs0);
+      const log: WorkoutLog = { session: session.id, name: session.name, at: new Date().toISOString(), minutes, bw: getBW(), sets: all };
+      finishTraining(date, session, minutes, log);
+      const docs1 = store.getDocs();
+      const after = progressOf(docs1);
+      const mAfter = musclesOf(docs1);
+      const aAfter = athleteOf(docs1);
+      const ups: RankUpItem[] = [];
+      const seen = new Set<string>();
+      for (const s of all) {
+        if (!s.ref || seen.has(s.ref)) continue;
+        seen.add(s.ref);
+        const b = before[s.ref];
+        const a = after[s.ref];
+        if (a && b && rankIndex(a.rank) > rankIndex(b.rank)) {
+          const m = a.move;
+          const st = stepOf(m, a.rank);
+          ups.push({
+            kind: 'move',
+            from: b.rank,
+            to: a.rank,
+            title: m.name,
+            sub: m.std ? `Nouveau défi : ${a.next?.text || 'tu as atteint le sommet'}` : `Nouvel exercice débloqué : ${st.name}`,
+            anim: st.anim,
+            muscles: m.muscles,
+            tempo: m.tempo,
+          });
+        } else if (a && b && a.legend && !b.legend) {
+          ups.push({ kind: 'move', from: 'SSS', to: 'SSS', title: a.move.name, sub: 'Légende : tu as réussi le défi ultime', anim: stepOf(a.move, 'SSS').anim, muscles: a.move.muscles, tempo: a.move.tempo });
+        }
+      }
+      // les muscles qui montent : une seule carte
+      const mus = (Object.keys(mAfter) as (keyof typeof mAfter)[]).filter((mu) => rankIndex(mAfter[mu].rank) > rankIndex(mBefore[mu].rank));
+      if (mus.length) {
+        const top = mus.reduce((a, b) => (rankIndex(mAfter[b].rank) > rankIndex(mAfter[a].rank) ? b : a), mus[0]);
+        ups.push({
+          kind: 'muscle',
+          from: mBefore[top].rank,
+          to: mAfter[top].rank,
+          title: mus.length > 1 ? mus.map((mu) => MUSCLE_LABEL[mu]).join(', ') : MUSCLE_LABEL[top],
+          sub: mus.length > 1 ? 'Tes muscles montent de rang' : 'Ton muscle monte de rang',
+          muscles: mus,
+          list: mus.map((mu) => ({ title: MUSCLE_LABEL[mu], from: mBefore[mu].rank, to: mAfter[mu].rank })),
+        });
+      }
+      if (rankIndex(aAfter.rank) > rankIndex(aBefore.rank)) ups.push({ kind: 'athlete', from: aBefore.rank, to: aAfter.rank, title: 'Rang d’athlète', sub: `Te voilà ${aAfter.title.toLowerCase()}` });
+      setDone({ minutes, log, ups });
+      setShowRecap(!ups.length);
+      beep(880, 500, 0.22);
+    },
+    [date, session, beep],
+  );
+
   const go = useCallback(
     (to: number) => {
+      // la série qu'on quitte en avançant est enregistrée
+      const cur = phases[k];
+      const sDone = Math.min(cur.dur + extra, Math.max(0, ((paused ?? performance.now()) - startAt) / 1000));
+      let all = sets;
+      if (to > k && cur.kind === 'work') {
+        const e = entryFor(cur, sDone);
+        all = [...sets.filter((y) => !(y.ex === e.ex && y.set === e.set && y.side === e.side)), e];
+        setSets(all);
+      }
       if (to >= phases.length) {
-        const minutes = Math.max(1, Math.round((performance.now() - t0.current - pausedTotal.current) / 60000));
-        finishTraining(date, session, minutes);
-        setDone({ minutes });
-        beep(880, 500, 0.22);
+        finish(all);
         return;
       }
       const nk = Math.max(0, to);
       setK(nk);
       setStartAt(performance.now());
+      setNow(performance.now());
+      if (paused !== null) {
+        pausedTotal.current += performance.now() - paused;
+        setPaused(null);
+      }
       setExtra(0);
       lastBeep.current = -1;
       const kind = phases[nk].kind;
       if (kind === 'work') beep(988, 320);
       else if (kind === 'rest' || kind === 'switch') beep(523, 320);
+      else if (kind === 'side') beep(740, 200);
     },
-    [phases, date, session, beep],
+    [phases, k, extra, paused, startAt, sets, entryFor, finish, beep],
   );
 
   // horloge
@@ -176,75 +310,42 @@ export function Runner({ session, date, onClose }: { session: SessionPlan; date:
     if (await confirm({ title: 'Arrêter la séance ?', text: 'Elle ne sera pas cochée comme faite.', ok: 'Arrêter', danger: true })) onClose();
   };
 
-  // progression globale
-  const workDone = phases.slice(0, k).filter((p) => p.kind === 'work').length;
-  const workAll = phases.filter((p) => p.kind === 'work').length;
-  const totalSec = Math.round(((done ? now : paused ?? now) - t0.current - pausedTotal.current) / 1000);
+  const workDone = phases.slice(0, k).filter((p) => p.kind === 'work' && p.side !== 'G').length;
+  const workAll = phases.filter((p) => p.kind === 'work' && p.side !== 'G').length;
+  const totalSec = Math.round(((paused ?? now) - t0.current - pausedTotal.current) / 1000);
+
+  // la série qu'on vient de faire (modifiable pendant la récup)
+  const lastWork = [...phases.slice(0, k)].reverse().find((p) => p.kind === 'work');
+  const lastEx = lastWork ? session.exercises[lastWork.ex] : undefined;
+  const lastSets = lastWork && lastEx ? sets.filter((s) => s.ex === lastEx.id && s.set === lastWork.set) : [];
+  const patchSet = (side: Side | undefined, patch: Partial<SetLog>) => {
+    setSets((cur) => cur.map((s) => (lastEx && s.ex === lastEx.id && lastWork && s.set === lastWork.set && (side === undefined || s.side === side) ? { ...s, ...patch } : s)));
+    // un poids corrigé vaut aussi pour les séries suivantes
+    if (patch.weight !== undefined && lastEx) setKgFix((f) => ({ ...f, [lastEx.id]: patch.weight! }));
+  };
 
   // ce qui vient ensuite (pendant les pauses)
   const nextWork = phases.slice(k + 1).find((p) => p.kind === 'work');
   const nextEx = nextWork ? session.exercises[nextWork.ex] : undefined;
 
-  const anim = done ? 'win' : ph.kind === 'rest' || ph.kind === 'switch' ? 'rest' : animOf(ex, move);
-  const ring = 2 * Math.PI * 46;
-  const prog = dur ? Math.min(1, elapsed / dur) : 0;
+  const resting = ph.kind === 'rest' || ph.kind === 'switch' || ph.kind === 'side';
+  const mode: SceneMode = ph.kind === 'work' ? 'work' : ph.kind === 'prep' ? 'prep' : ph.kind === 'side' ? 'side' : 'rest';
   const phrase = rank ? `RANG ${rank} · ${RANK_INFO[rank].label.toUpperCase()}` : ex.name.toUpperCase();
+  const mirror = ph.side === 'G';
+  const showReps = ph.kind === 'work' && !timed && reps > 0;
 
-  if (done) {
-    const reps = session.exercises.reduce((a, x) => a + (isTimed(x) ? 0 : setsOf(x) * (x.nreps || parseInt(x.reps || '', 10) || 0)), 0);
-    const volume = session.exercises.reduce((a, x) => a + (x.weight || 0) * setsOf(x) * (x.nreps || parseInt(x.reps || '', 10) || 0) * (moveOf(x)?.perHand ? 2 : 1), 0);
-    const best = session.exercises.map((x) => rankOf(x)).filter((r): r is Rank => !!r).sort((a, b) => rankIndex(b) - rankIndex(a))[0];
+  if (done && !showRecap) {
     return (
-      <Stage label="Séance terminée" onClose={onClose} className="runner k-done">
+      <Stage label="Montée de rang" onClose={() => setShowRecap(true)} className="runner k-done">
+        <RankUp items={done.ups} onDone={() => setShowRecap(true)} />
+      </Stage>
+    );
+  }
+  if (done) {
+    return (
+      <Stage label="Séance terminée" onClose={onClose} className="runner k-done recap-stage">
         <div className="rn-bg" aria-hidden="true" />
-        <div className="rn-done">
-          <span className="rn-cf">
-            <Confetti n={40} spread={3} />
-          </span>
-          <Athlete anim="win" size={230} />
-          <h2>
-            <Trophy aria-hidden="true" /> Séance terminée !
-          </h2>
-          <p className="rn-dn">{session.name}</p>
-          <ul className="rn-stats">
-            <li>
-              <b>{done.minutes} min</b>
-              <span>durée</span>
-            </li>
-            <li>
-              <b>{session.exercises.length}</b>
-              <span>exercices</span>
-            </li>
-            <li>
-              <b>{workAll}</b>
-              <span>séries</span>
-            </li>
-            {reps ? (
-              <li>
-                <b>{reps}</b>
-                <span>répétitions</span>
-              </li>
-            ) : null}
-            {volume ? (
-              <li>
-                <b>{Math.round(volume).toLocaleString('fr-FR')} kg</b>
-                <span>soulevés</span>
-              </li>
-            ) : null}
-            {best ? (
-              <li>
-                <RankBadge rank={best} size="md" />
-                <span>meilleur rang</span>
-              </li>
-            ) : null}
-          </ul>
-          <p className="rn-saved">
-            <Check strokeWidth={3} aria-hidden="true" /> Séance cochée comme faite
-          </p>
-          <button type="button" className="btn primary rn-end" onClick={onClose}>
-            Terminer
-          </button>
-        </div>
+        <Recap session={getProgram(store.getDocs()).sessions.find((x) => x.id === session.id) || session} date={date} finished={done} onClose={onClose} />
       </Stage>
     );
   }
@@ -276,49 +377,99 @@ export function Runner({ session, date, onClose }: { session: SessionPlan; date:
       </header>
       <ol className="rn-prog" aria-hidden="true">
         {session.exercises.map((x, i) => (
-          <li key={x.id} className={i < ph.ex ? 'done' : i === ph.ex ? 'cur' : ''} style={i === ph.ex ? ({ '--p': (ph.kind === 'work' ? ph.set + prog : ph.set) / setsOf(x) } as CSSProperties) : undefined} />
+          <li key={x.id} className={i < ph.ex ? 'done' : i === ph.ex ? 'cur' : ''} style={i === ph.ex ? ({ '--p': (ph.kind === 'work' ? ph.set + Math.min(1, elapsed / dur) : ph.set) / setsOf(x) } as CSSProperties) : undefined} />
         ))}
       </ol>
 
       <main className="rn-main">
-        <div className="rn-arena" style={{ '--rk': rkColor } as CSSProperties}>
-          <svg className="rn-ring" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="46" className="rn-ring-bg" />
-            <circle cx="50" cy="50" r="46" className="rn-ring-fg" strokeDasharray={ring} strokeDashoffset={ring * (1 - prog)} transform="rotate(-90 50 50)" />
-          </svg>
-          <span className="rn-fig" key={anim + ph.ex}>
-            <Athlete anim={anim} muscles={move?.muscles} tempo={tempo} t0={startAt} paused={paused !== null} size={300} label={ph.kind === 'work' ? `Démonstration : ${ex.name}` : 'Le mannequin récupère'} />
+        <GymScene
+          session={session}
+          exIndex={ph.ex}
+          nextIndex={nextWork?.ex}
+          mode={mode}
+          mirror={mirror}
+          anim={animOf(ex, move)}
+          muscles={move?.muscles}
+          tempo={tempo}
+          t0={startAt}
+          paused={paused !== null}
+          left={left}
+          dur={dur}
+          elapsed={elapsed}
+          label={ph.kind === 'work' ? `Démonstration : ${ex.name}` : 'Le mannequin récupère'}
+          reps={!timed}
+        />
+        <div className={`rn-count${showReps ? ' reps' : ''}`} aria-live="off">
+          <span className="rn-kind">
+            {paused !== null ? 'En pause' : ph.kind === 'work' && ph.side ? SIDE_LABEL[ph.side] : KIND_LABEL[ph.kind]}
+            {uni && ph.kind !== 'work' && ph.kind !== 'side' ? ' · droite puis gauche' : ''}
           </span>
-        </div>
-        <div className="rn-clock" aria-live="off">
-          <span className="rn-kind">{paused !== null ? 'En pause' : KIND_LABEL[ph.kind]}</span>
-          <b className="rn-time">{clock(left)}</b>
-          {ph.kind === 'work' && !timed && reps ? (
-            <span className="rn-rep" key={rep}>
-              Rép. <b>{rep}</b> / {reps}
+          {showReps ? (
+            <b className="rn-reps" key={rep}>
+              {rep}
+              <small>/ {reps}</small>
+            </b>
+          ) : (
+            <b className="rn-time">{clock(left)}</b>
+          )}
+          {showReps ? <span className="rn-sub">répétitions · au rythme du mannequin</span> : null}
+          {ph.kind === 'side' ? (
+            <span className="rn-sub">
+              <ArrowLeftRight aria-hidden="true" /> Même série, de l’autre côté
             </span>
           ) : null}
         </div>
+
         <div className="rn-ex" aria-live="polite">
-          {ph.kind === 'rest' || ph.kind === 'switch' ? (
+          {resting ? (
             <>
+              {lastSets.length && lastEx && ph.kind !== 'side' ? (
+                <div className="rn-log">
+                  <span className="eyebrow">
+                    <Check strokeWidth={3} aria-hidden="true" /> Série {(lastWork?.set || 0) + 1} enregistrée · {lastEx.name}
+                  </span>
+                  <p className="rn-log-q">Combien en as-tu fait ?</p>
+                  <div className="rn-log-rows">
+                    {lastSets
+                      .sort((a, b) => (a.side || '').localeCompare(b.side || ''))
+                      .map((s) => (
+                        <span key={s.side || 'x'} className="rn-log-row">
+                          {s.side ? <i>{s.side === 'D' ? 'Droite' : 'Gauche'}</i> : null}
+                          {s.secs !== undefined ? (
+                            <Mini label={`Secondes ${s.side ? SIDE_LABEL[s.side] : ''}`} value={s.secs} step={5} unit="s" onChange={(v) => patchSet(s.side, { secs: v })} />
+                          ) : (
+                            <Mini label={`Répétitions ${s.side ? SIDE_LABEL[s.side] : ''}`} value={s.reps || 0} onChange={(v) => patchSet(s.side, { reps: v })} unit="reps" />
+                          )}
+                        </span>
+                      ))}
+                    {lastSets[0]?.weight !== undefined || moveOf(lastEx)?.std ? (
+                      <span className="rn-log-row">
+                        <i>Poids</i>
+                        <Mini label="Poids" value={lastSets[0]?.weight || 0} step={moveOf(lastEx)?.equip.some((n) => n === 'barbell') ? 2.5 : 1} unit="kg" onChange={(v) => patchSet(undefined, { weight: v })} />
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
               <span className="eyebrow">Ensuite</span>
-              {nextEx ? (
+              {nextEx && nextWork ? (
                 <p className="rn-next">
-                  <b>{nextEx.name}</b> · série {nextWork!.set + 1}/{setsOf(nextEx)}
-                  {nextEx.weight ? ` · ${String(nextEx.weight).replace('.', ',')} kg` : ''}
+                  <b>{nextEx.name}</b> · série {nextWork.set + 1}/{setsOf(nextEx)}
+                  {nextWork.side ? ` · ${SIDE_LABEL[nextWork.side].toLowerCase()}` : ''}
+                  {kgFix[nextEx.id] ?? nextEx.weight ? ` · ${kg(kgFix[nextEx.id] ?? nextEx.weight!)} kg` : ''}
                 </p>
               ) : null}
             </>
           ) : (
             <>
               <span className="eyebrow">
-                {ph.kind === 'prep' ? 'À toi de jouer' : `Série ${ph.set + 1} / ${sets}`}
+                {ph.kind === 'prep' ? 'À toi de jouer' : `Série ${ph.set + 1} / ${nSets}`}
                 {rank ? <RankBadge rank={rank} size="sm" label /> : null}
               </span>
               <h2 className="rn-name">{ex.name}</h2>
               <p className="rn-detail">
                 {exText(ex)}
+                {uni ? ' · par côté' : ''}
                 {ph.kind === 'prep' && move ? ` · repos ${secText(restOf(ex, move))}` : ''}
               </p>
               {ph.kind === 'prep' && move ? <p className="rn-tip">{move.tip}</p> : null}
@@ -337,7 +488,7 @@ export function Runner({ session, date, onClose }: { session: SessionPlan; date:
         <button type="button" className="rn-btn" onClick={() => go(k + 1)} aria-label={ph.kind === 'work' ? 'Série terminée' : 'Passer'}>
           {ph.kind === 'work' ? <Check strokeWidth={3} /> : <SkipForward />}
         </button>
-        {ph.kind === 'rest' || ph.kind === 'switch' || ph.kind === 'prep' ? (
+        {resting || ph.kind === 'prep' ? (
           <button type="button" className="rn-btn rn-more" onClick={() => setExtra((e) => e + 15)} aria-label="Ajouter 15 secondes">
             <Plus /> 15 s
           </button>
@@ -365,3 +516,4 @@ export function Runner({ session, date, onClose }: { session: SessionPlan; date:
     </Stage>
   );
 }
+

@@ -153,6 +153,34 @@ export interface WaterEntry {
   ml: number;
 }
 
+/** Une série réalisée pendant une séance guidée. */
+export interface SetLog {
+  ex: string; // exercice de la séance
+  ref?: string; // mouvement du catalogue
+  rank?: Rank; // variante faite (paliers)
+  set: number; // numéro de série (0, 1, 2…)
+  side?: 'D' | 'G'; // côté (exercices unilatéraux)
+  reps?: number;
+  secs?: number;
+  weight?: number; // charge (kg) : par haltère pour les mouvements « par main », lest sinon
+}
+
+/** Séance guidée terminée : ce qui a été fait, série par série. */
+export interface WorkoutLog {
+  session: string;
+  name: string;
+  at: string; // heure de fin (ISO)
+  minutes: number;
+  bw?: number; // poids de corps du jour (kg)
+  sets: SetLog[];
+}
+
+/** Progression en musculation : niveaux déclarés au test de niveau. */
+export interface GymDoc {
+  placement?: Record<string, { rank?: Rank; weight?: number; reps?: number; secs?: number }>;
+  decor?: 'auto' | 'salle' | 'parc' | 'maison'; // décor de la séance guidée
+}
+
 export interface DayLog {
   water: WaterEntry[];
   habits: Record<string, number>; // id d'habitude → nombre de fois fait
@@ -160,7 +188,8 @@ export interface DayLog {
   fruitVeg: number;
   workouts: Workout[];
   sleep?: SleepLog; // la nuit qui se termine le matin de ce jour
-  training?: { sessionId: string; done: boolean; ex?: string[]; minutes?: number }; // séance du programme (faite ?), exercices cochés, durée réelle
+  training?: { sessionId: string; done: boolean; ex?: string[]; minutes?: number; log?: WorkoutLog }; // séance du programme (faite ?), exercices cochés, durée réelle, séries réalisées
+  logs?: WorkoutLog[]; // autres séances guidées faites plus tôt le même jour
   mood?: number; // ancien suivi de l'humeur (1 à 5), conservé mais plus affiché
   journal?: string;
   weight?: number; // kg

@@ -14,6 +14,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const add = (a: P, b: P): P => [a[0] + b[0], a[1] + b[1]];
 const angOf = (a: P, b: P) => Math.atan2(b[1] - a[1], b[0] - a[0]) / R;
 const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+const rot = (v: P, deg: number): P => [v[0] * Math.cos(deg * R) - v[1] * Math.sin(deg * R), v[0] * Math.sin(deg * R) + v[1] * Math.cos(deg * R)];
 
 /** Deux segments (cuisse-jambe, bras-avant-bras) de a vers c : l'articulation part du côté indiqué par `hint`. */
 function limb(a: P, c: P, l1: number, l2: number, hint: P): [P, P] {
@@ -56,7 +57,7 @@ interface Pose {
   air?: number;
 }
 type PropAt = { at: P; a?: number };
-type Kind = 'db' | 'dbside' | 'plate' | 'kb' | 'bigdb';
+type Kind = 'db' | 'dbside' | 'plate' | 'kb' | 'bigdb' | 'bottle';
 type SceneK = 'bench' | 'incline' | 'pullbar' | 'lowbar' | 'dipbar' | 'wall' | 'chair' | 'step' | 'box' | 'mat' | 'post' | 'anchor' | 'blocks' | 'pad';
 type Scene = { k: SceneK; x: number; y: number; w?: number; h?: number; a?: number };
 interface Def {
@@ -1055,6 +1056,91 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
   }),
 };
 
+/* ---------- La vie dans la salle (pendant la récup) ---------- */
+/** Vitesse de marche (unités du dessin par seconde) : le pied au sol recule de 18 en 60 % du cycle. */
+export const WALK_CYCLE = 1.1;
+export const WALK_SPEED = 18 / (0.6 * WALK_CYCLE);
+Object.assign(PATTERNS, {
+  /* Marche (sur place : la salle déplace le mannequin à la même vitesse). */
+  walk: () => ({
+    timing: 'loop',
+    cycle: WALK_CYCLE,
+    pose: (_t: number, p: number) => {
+      const w = p * Math.PI * 2;
+      const hip: P = [59, 53.6 - Math.abs(Math.sin(w)) * 0.9];
+      const neck = pol(hip, -86, L.T);
+      const sh = mix(neck, hip, 0.09);
+      const off: P = [-1.4, -0.7];
+      const step = (q: number, h: P): Leg => {
+        q = ((q % 1) + 1) % 1;
+        if (q < 0.6) return plantLeg(h, h[0] + 9 - 18 * (q / 0.6), ANK, [1, 0]);
+        const s = ease((q - 0.6) / 0.4);
+        const [k, a] = limb(h, [h[0] - 9 + 18 * s, ANK - Math.sin(s * Math.PI) * 5], L.TH, L.SH, [1, 0]);
+        return { k, a, t: pol(a, 22, L.FT) };
+      };
+      const arm = (q: number, s0: P): Arm => {
+        const a = 90 + 24 * Math.cos(q * Math.PI * 2);
+        return freeArm(s0, a, a - 24);
+      };
+      return side({ hip, neck, headTilt: 2, armN: arm(p, sh), armF: arm(p + 0.5, add(sh, off)), legN: step(p, hip), legF: step(p + 0.5, add(hip, off)) });
+    },
+  }),
+  /* Boire à sa gourde. */
+  drink: () => ({
+    timing: 'loop',
+    cycle: 4.2,
+    props: { N: 'bottle' },
+    pose: (_t: number, p: number) => {
+      const up = p < 0.22 ? ease(p / 0.22) : p < 0.72 ? 1 : p < 0.92 ? 1 - ease((p - 0.72) / 0.2) : 0;
+      const gulp = p >= 0.22 && p < 0.72 ? Math.sin(((p - 0.22) / 0.5) * Math.PI * 6) * 1.4 : 0;
+      const { hip, neck, sh } = standing(53, 2 - up * 4);
+      const head = pol(neck, angOf(hip, neck) - up * 16 + gulp, L.N);
+      const mouth = add(head, rot([4.6, 2.6], angOf(neck, head) + 90));
+      const ang = -125 * up;
+      const cap: P = [Math.sin(ang * R), -Math.cos(ang * R)];
+      const atMouth: P = [mouth[0] - cap[0] * 7.4, mouth[1] - cap[1] * 7.4];
+      const hand = mix([hip[0] + 5, hip[1] + 3], atMouth, up);
+      const off: P = [-1.4, -0.7];
+      return side({
+        hip,
+        neck,
+        head,
+        armN: reach(sh, hand, [0.4, 1]),
+        armF: freeArm(add(sh, off), 96, 90),
+        legN: plantLeg(hip, 61.5),
+        legF: plantLeg(add(hip, off), 55.5),
+        props: { N: { at: hand, a: ang } },
+      });
+    },
+  }),
+  /* Étirements : bras au ciel puis on descend vers les pieds. */
+  stretch: () => ({
+    timing: 'loop',
+    cycle: 6.5,
+    pose: (_t: number, p: number) => {
+      const up = p < 0.15 ? ease(p / 0.15) : p < 0.35 ? 1 : p < 0.45 ? 1 - ease((p - 0.35) / 0.1) : 0;
+      const fold = p < 0.42 ? 0 : p < 0.55 ? ease((p - 0.42) / 0.13) : p < 0.85 ? 1 : p < 0.97 ? 1 - ease((p - 0.85) / 0.12) : 0;
+      const bob = p >= 0.55 && p < 0.85 ? Math.sin((p - 0.55) * Math.PI * 6.6) * 3 : 0;
+      const hip: P = [59 - fold * 5, 53 - up * 1.4 + fold * 1.2];
+      const lean = 2 - up * 7 + fold * (74 + bob);
+      const neck = pol(hip, -90 + lean, L.T);
+      const sh = mix(neck, hip, 0.09);
+      const off: P = [-1.4, -0.7];
+      const ua = up > 0 ? lerp(94, -82, up) : 94 + fold * 6;
+      const fa = up > 0 ? lerp(88, -86, up) : 90 + fold * 6;
+      return side({
+        hip,
+        neck,
+        headTilt: -up * 14 + fold * 12,
+        armN: freeArm(sh, ua, fa),
+        armF: freeArm(add(sh, off), ua + 4, fa + 4),
+        legN: plantLeg(hip, 60.5, ANK, [1, 0]),
+        legF: plantLeg(add(hip, off), 56.5, ANK, [1, 0]),
+      });
+    },
+  }),
+} as Record<string, (o: Opts) => Def>);
+
 /** Lit « pushup:knees:vest » → définition du mouvement. */
 function build(anim: string): Def {
   const [name, ...opts] = anim.split(':');
@@ -1317,6 +1403,14 @@ function PropShape({ k }: { k: Kind }) {
           <circle cy={1.8} r={4.4} />
         </g>
       );
+    case 'bottle':
+      return (
+        <g className="ath-bottle">
+          <rect x={-2.2} y={-5.2} width={4.4} height={10.4} rx={1.8} className="ath-bottle-body" />
+          <rect x={-2.2} y={-1.4} width={4.4} height={3.2} className="ath-bottle-label" />
+          <rect x={-1.3} y={-7.4} width={2.6} height={2.6} rx={0.7} className="ath-bottle-cap" />
+        </g>
+      );
     default:
       return null;
   }
@@ -1331,6 +1425,9 @@ export function Athlete({
   t0,
   paused = false,
   phase,
+  mirror = false,
+  bare = false,
+  fit = true,
   className = '',
   label,
 }: {
@@ -1341,6 +1438,9 @@ export function Athlete({
   t0?: number; // départ de l'animation (ms, horloge performance) pour se caler sur un chrono
   paused?: boolean;
   phase?: number; // image fixe à cette position du cycle (0 → 1)
+  mirror?: boolean; // vu de l'autre côté (côté gauche d'un exercice unilatéral, marche vers la gauche)
+  bare?: boolean; // sans son matériel (posé dans la salle de sport, qui le dessine)
+  fit?: boolean; // cadrage au plus près (sinon cadre fixe, pour la salle de sport)
   className?: string;
   label?: string;
 }) {
@@ -1358,8 +1458,8 @@ export function Athlete({
       for (const k of ['N', 'F', 'C'] as const) if (ps.props?.[k]) min = Math.min(min, ps.props[k]!.at[1] - 4);
     }
     for (const sc of def.scene || []) min = Math.min(min, sc.k === 'wall' ? -8 : sc.k === 'chair' ? sc.y - 22 : sc.y);
-    return Math.max(-8, Math.min(40, Math.floor(min - 10)));
-  }, [def]);
+    return fit ? Math.max(-8, Math.min(40, Math.floor(min - 10))) : -10;
+  }, [def, fit]);
   const vh = 98 - top;
   const refs = useRef<Refs>({});
   const root = useRef<SVGSVGElement>(null);
@@ -1589,10 +1689,13 @@ export function Athlete({
           <stop offset="1" className="a-g-sh" />
         </linearGradient>
       </defs>
+      <g transform={mirror ? 'translate(120 0) scale(-1 1)' : undefined}>
       <ellipse ref={set('shadow')} className="a-shadow" cx={60} cy={G + 0.6} rx={17} ry={2.2} />
-      {(def.scene || []).map((sc, i) => (
-        <SceneItem key={i} s={sc} />
-      ))}
+      {bare
+        ? null
+        : (def.scene || []).map((sc, i) => (
+            <SceneItem key={i} s={sc} />
+          ))}
       <g className="a-far">
         {Leg('F')}
         {def.props?.F ? (
@@ -1622,7 +1725,36 @@ export function Athlete({
         </g>
       ) : null}
       {def.band ? <line ref={set('bandl')} className="ath-band" strokeWidth={1.6} /> : null}
+      </g>
     </svg>
+  );
+}
+
+/** Matériel d'un mouvement (banc, barre…), dessiné à part dans la salle de sport ;
+ *  `dropped` : ses charges posées au sol pendant la récup. */
+export function GymGear({ anim, dropped = false }: { anim: string; dropped?: boolean }) {
+  const def = useMemo(() => build(anim), [anim]);
+  const kinds = [def.props?.N, def.props?.F, def.props?.C].filter((k): k is Kind => !!k && k !== 'bottle');
+  const floor: { k: Kind; at: P }[] = [];
+  kinds.forEach((k, i) => {
+    const x = 48 + i * 16;
+    if (k === 'db' || k === 'bigdb' || k === 'dbside') floor.push({ k: 'dbside', at: [x, G - 3.2] });
+    else if (k === 'kb') floor.push({ k, at: [x, G - 6.2] });
+    else if (k === 'plate') floor.push({ k, at: [x + 6, G - 8.6] });
+  });
+  return (
+    <>
+      {(def.scene || []).map((sc, i) => (
+        <SceneItem key={i} s={sc} />
+      ))}
+      {dropped
+        ? floor.map((f, i) => (
+            <g key={i} transform={`translate(${f.at[0]} ${f.at[1]})`} className="gg-drop">
+              <PropShape k={f.k} />
+            </g>
+          ))
+        : null}
+    </>
   );
 }
 

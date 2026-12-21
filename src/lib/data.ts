@@ -17,6 +17,7 @@ import type {
   SportProgram,
   Transaction,
   WidgetPref,
+  WorkoutLog,
 } from './types';
 import { addDays, addMonths, daysInMonth, lastDays, monthOf, nowTime, sleepHours, startOfWeek, todayKey, weekday } from './date';
 import { clamp01, hours, int, liters } from './format';
@@ -76,8 +77,8 @@ function ex(id: string, ref: string, rank: Rank | undefined, sets: number, reps:
   return {
     id,
     ref,
-    name: m && !m.tiers && st ? st.name : m?.name || ref,
-    rank: m?.tiers ? undefined : rank,
+    name: m && !m.std && st ? st.name : m?.name || ref,
+    rank: m?.std ? undefined : rank,
     sets,
     nreps: secs ? undefined : (reps as number),
     secs,
@@ -418,8 +419,24 @@ export function sessionFor(program: SportProgram, date: DateKey): SessionPlan | 
 }
 
 /** Séance faite en entier (écran « Lancer la séance ») : tous les exercices cochés, durée réelle. */
-export function finishTraining(date: DateKey, session: SessionPlan, minutes: number) {
-  updateDay(date, (d) => ({ ...d, training: { sessionId: session.id, done: true, ex: session.exercises.map((x) => x.id), minutes } }));
+export function finishTraining(date: DateKey, session: SessionPlan, minutes: number, log?: WorkoutLog) {
+  updateDay(date, (d) => {
+    // une deuxième séance guidée le même jour : la précédente reste dans l'historique
+    const prev = d.training?.log;
+    const logs = prev && log && prev.at !== log.at ? [...(d.logs || []), prev] : d.logs;
+    return { ...d, ...(logs ? { logs } : {}), training: { sessionId: session.id, done: true, ex: session.exercises.map((x) => x.id), minutes, log } };
+  });
+}
+
+/** Dernier poids de corps noté (kg). */
+export function latestWeight(docs: Docs): number | null {
+  let best: [string, number] | null = null;
+  for (const k in docs) {
+    if (!k.startsWith('day-')) continue;
+    const w = (docs[k] as Partial<DayLog>).weight;
+    if (w && (!best || k > best[0])) best = [k, w];
+  }
+  return best ? best[1] : null;
 }
 
 export type TrainingState = 'done' | 'missed' | 'todo' | 'future' | 'rest';

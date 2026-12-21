@@ -1,10 +1,11 @@
 import { useState, type CSSProperties } from 'react';
-import { Candy, Droplet, Drumstick, Dumbbell, Footprints, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Candy, Crown, Droplet, Drumstick, Dumbbell, Footprints, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useApp } from '../app-context';
 import { MealForm, SavedMealForm, SleepForm, WorkoutForm, macroLine } from '../components/forms';
 import { Kpis, PageHead } from '../components/PageHead';
 import { Bars, Empty } from '../components/ui';
 import { GymTab } from './Gym';
+import { Pantheon } from '../components/Pantheon';
 import { MacroSummary, SleepNight, WaterPour } from '../widgets/Widgets';
 import {
   addWater,
@@ -42,7 +43,7 @@ export function SportPage() {
   const s = getSettings(docs);
   const day = getDay(docs, date);
   const end = date > today ? today : date;
-  const [tab, setTab] = useState<'muscu' | 'libre'>('muscu');
+  const [tab, setTab] = useState<'muscu' | 'pantheon' | 'libre'>('muscu');
 
   // assiduité : séances prévues passées (4 semaines) faites ou non
   const past = lastDays(end, 28).map((k) => trainingState(docs, k, today));
@@ -89,11 +90,15 @@ export function SportPage() {
         <button type="button" role="tab" aria-selected={tab === 'muscu'} className={tab === 'muscu' ? 'on' : ''} onClick={() => setTab('muscu')}>
           <Dumbbell aria-hidden="true" /> Musculation
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'pantheon'} className={tab === 'pantheon' ? 'on' : ''} onClick={() => setTab('pantheon')}>
+          <Crown aria-hidden="true" /> Panthéon
+        </button>
         <button type="button" role="tab" aria-selected={tab === 'libre'} className={tab === 'libre' ? 'on' : ''} onClick={() => setTab('libre')}>
-          <Footprints aria-hidden="true" /> Activités & poids
+          <Footprints aria-hidden="true" /> Activités
         </button>
       </div>
 
+      {tab === 'pantheon' ? <Pantheon /> : null}
       {tab === 'muscu' ? (
         <>
           <Kpis
@@ -125,7 +130,7 @@ export function SportPage() {
             {worked.length && forgotten.length ? <p className="muted small">Pas travaillés : {forgotten.map((m) => MUSCLE_LABEL[m].toLowerCase()).join(', ')}.</p> : null}
           </section>
         </>
-      ) : (
+      ) : tab === 'libre' ? (
         <>
           <Kpis
             items={[
@@ -219,7 +224,7 @@ export function SportPage() {
         </section>
       </div>
         </>
-      )}
+      ) : null}
     </div>
   );
 }

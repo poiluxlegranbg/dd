@@ -88,18 +88,20 @@ const tf = (s: string): CSSProperties => ({ transform: s });
 type Ctx = {
   view: View;
   muscles: MuscleId[];
+  colors?: Partial<Record<MuscleId, string>>; // couleur par muscle (rang de chaque muscle)
   onToggle?: (m: MuscleId) => void;
   id: string;
 };
 
 function Muscle({ s, c, extra = '' }: { s: Shape; c: Ctx; extra?: string }) {
-  const on = !!s.m && c.muscles.includes(s.m);
+  const col = s.m ? c.colors?.[s.m] : undefined;
+  const on = !!s.m && (!!col || c.muscles.includes(s.m));
   const click = !!c.onToggle && !!s.m;
   return (
     <path
       d={s.d}
-      className={`mq-m${on ? ' on' : ''}${click ? ' mq-click' : ''}${extra}`}
-      style={on ? { fill: `url(#${c.id}-on)` } : undefined}
+      className={`mq-m${on ? ' on' : ''}${col ? ' rk' : ''}${click ? ' mq-click' : ''}${extra}`}
+      style={col ? { fill: col } : on ? { fill: `url(#${c.id}-on)` } : undefined}
       onClick={click ? () => c.onToggle!(s.m!) : undefined}
     >
       {s.m ? <title>{MUSCLE_LABEL[s.m]}</title> : null}
@@ -305,6 +307,7 @@ export function Body({
   size = 160,
   onToggle,
   label,
+  colors,
 }: {
   muscles: MuscleId[];
   state?: TrainingState;
@@ -312,6 +315,7 @@ export function Body({
   size?: number;
   onToggle?: (m: MuscleId) => void;
   label?: string;
+  colors?: Partial<Record<MuscleId, string>>;
 }) {
   const id = 'mq' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const still = !!onToggle;
@@ -331,7 +335,7 @@ export function Body({
   const aria = label || (muscles.length ? `Muscles ciblés : ${muscles.map((m) => MUSCLE_LABEL[m].toLowerCase()).join(', ')}` : 'Aucun muscle ciblé');
   const fig = (v: View, x: number) => (
     <svg x={x} y={0} width={100} height={162} viewBox="0 0 100 162" overflow="visible" key={v}>
-      <Figure c={{ view: v, muscles, onToggle, id }} state={shown} still={still} />
+      <Figure c={{ view: v, muscles, onToggle, id, colors }} state={shown} still={still} />
       {!still && v === 'front' ? <Decor state={shown} /> : null}
       {!still && v === 'back' && view === 'back' ? <Decor state={shown} /> : null}
     </svg>

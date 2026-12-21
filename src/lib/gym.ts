@@ -99,6 +99,13 @@ export const zoneMuscle = (z: ZoneId) => (Object.entries(ZONES).find(([, zs]) =>
 /* ---------- Catalogue ---------- */
 type Need = EquipmentId | EquipmentId[]; // un tableau = l'un ou l'autre
 
+/** Défi d'un palier : X séries de Y répétitions (ou de Z secondes), dans une même séance. */
+export interface Goal {
+  sets: number;
+  reps?: number;
+  secs?: number;
+}
+
 export interface Variant {
   rank: Rank;
   name: string;
@@ -107,6 +114,10 @@ export interface Variant {
   equip?: Need[]; // matériel en plus
   kg?: number; // charge ajoutée conseillée
   secs?: number; // durée conseillée (exercices tenus)
+  goal?: Goal; // défi pour débloquer le palier suivant
+  uni?: boolean; // un côté puis l'autre
+  bw?: number; // part du poids de corps soulevée (tonnage)
+  time?: boolean; // variante tenue (durée)
 }
 
 export interface Move {
@@ -118,8 +129,11 @@ export interface Move {
   equip: Need[];
   anim: string;
   time?: boolean; // exercice tenu (durée au lieu de répétitions)
-  tiers?: number[]; // charge de chaque rang, du E au SSS (mouvements chargés)
+  tiers?: number[]; // ancienne échelle de charges (repère)
+  std?: number[]; // mouvements chargés : force visée pour chaque rang, en part du poids de corps (max estimé)
   perHand?: boolean; // la charge est celle d'un haltère
+  uni?: boolean; // un côté puis l'autre
+  bw?: number; // part du poids de corps soulevée (tonnage)
   variants?: Variant[];
   def: { sets: number; reps?: number; secs?: number; rest: number };
   tempo?: number; // secondes par répétition (animation et durée estimée)
@@ -863,6 +877,144 @@ export const MOVES: Move[] = [
   },
 ];
 
+/* ---------- Défis des paliers, exercices unilatéraux, standards de force ---------- */
+const g = (sets: number, reps: number): Goal => ({ sets, reps });
+const gt = (sets: number, secs: number): Goal => ({ sets, secs });
+const same = (x: Goal): Goal[] => RANKS.map(() => x);
+
+const GOALS: Record<string, Goal[]> = {
+  pompes: [g(3, 20), g(3, 15), g(3, 12), g(3, 12), g(3, 10), g(3, 6), g(3, 8), g(1, 5)],
+  dips: [g(3, 15), g(3, 15), g(3, 10), g(3, 10), g(3, 8), g(3, 8), g(3, 6), g(3, 5)],
+  'pompes-piquees': [g(3, 12), g(3, 10), g(3, 8), g(3, 6), g(3, 5), g(3, 5), g(3, 3), g(1, 3)],
+  'face-pull': same(g(3, 15)),
+  tractions: [g(3, 12), g(3, 5), g(3, 8), g(3, 8), g(3, 6), g(3, 4), g(3, 5), g(1, 2)],
+  'chin-up': [g(3, 12), g(3, 5), g(3, 8), g(3, 8), g(3, 6), g(3, 6), g(3, 5), g(1, 2)],
+  superman: [g(3, 15), g(3, 15), g(3, 10), g(3, 12), g(3, 12), g(3, 15), g(3, 12), g(3, 10)],
+  gainage: [gt(3, 30), gt(3, 45), gt(3, 60), gt(3, 60), gt(3, 45), gt(3, 45), gt(3, 40), gt(3, 40)],
+  crunch: [g(3, 20), g(3, 20), g(3, 15), g(3, 15), g(3, 12), g(3, 12), g(3, 5), g(3, 5)],
+  'releves-jambes': [g(3, 15), g(3, 12), g(3, 12), g(3, 10), g(3, 8), g(3, 8), g(3, 8), gt(3, 10)],
+  'russian-twist': [g(3, 30), g(3, 30), g(3, 20), g(3, 20), g(3, 20), g(3, 20), g(3, 20), g(3, 20)],
+  'gainage-lateral': [gt(3, 30), gt(3, 45), gt(3, 45), gt(3, 45), gt(3, 30), gt(3, 60), gt(3, 40), gt(3, 30)],
+  mountain: [gt(3, 20), gt(3, 30), gt(3, 30), gt(3, 45), gt(3, 45), gt(3, 60), gt(3, 60), gt(3, 90)],
+  squat: [g(3, 15), g(3, 20), g(3, 15), g(3, 10), g(3, 5), g(3, 5), g(3, 5), g(3, 3)],
+  fentes: [g(3, 12), g(3, 12), g(3, 12), g(3, 10), g(3, 10), g(3, 10), g(3, 8), g(3, 8)],
+  'hip-thrust': [g(3, 20), g(3, 12), g(3, 15), g(3, 12), g(3, 10), g(3, 10), g(3, 8), g(3, 5)],
+  abduction: same(g(3, 15)),
+  nordic: [g(3, 15), g(3, 12), g(3, 5), g(3, 5), g(3, 5), g(3, 3), g(3, 3), g(3, 3)],
+  mollets: [g(3, 25), g(3, 20), g(3, 15), g(3, 12), g(3, 12), g(3, 12), g(3, 12), g(3, 12)],
+};
+// paliers faits un côté puis l'autre
+const UNI: Record<string, Rank[]> = {
+  pompes: ['S', 'SSS'],
+  tractions: ['S', 'SSS'],
+  'chin-up': ['SSS'],
+  'gainage-lateral': RANKS,
+  squat: ['B', 'A', 'S', 'SS', 'SSS'],
+  fentes: RANKS,
+  'hip-thrust': ['D', 'B'],
+  abduction: RANKS,
+  nordic: ['D'],
+  mollets: ['C', 'B', 'A', 'S', 'SS', 'SSS'],
+};
+// part du poids de corps soulevée à chaque répétition (pour le tonnage)
+const BWF: Record<string, number | number[]> = {
+  pompes: [0.3, 0.5, 0.64, 0.7, 0.64, 0.64, 0.64, 0.64],
+  dips: [0.45, 0.5, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9],
+  'pompes-piquees': [0.55, 0.6, 0.7, 0.9, 1, 1, 1, 1],
+  tractions: [0.6, 1, 0.7, 1, 1, 1, 1, 1],
+  'chin-up': [0.6, 1, 0.7, 1, 1, 1, 1, 1],
+  superman: 0.3,
+  crunch: 0.3,
+  'releves-jambes': 0.35,
+  'russian-twist': 0.3,
+  squat: [0.6, 0.7, 0.7, 0.75, 0.8, 0.85, 0.85, 0.85],
+  fentes: 0.7,
+  'hip-thrust': 0.55,
+  abduction: 0.15,
+  nordic: 0.6,
+  mollets: 1,
+};
+// force visée (max estimé ÷ poids de corps) pour atteindre chaque rang, E → SSS
+const STD: Record<string, number[]> = {
+  'dev-couche': [0, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
+  'dev-couche-halteres': [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+  'dev-incline': [0, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75],
+  ecarte: [0, 0.08, 0.12, 0.16, 0.2, 0.25, 0.3, 0.35],
+  'dev-militaire': [0, 0.1, 0.17, 0.25, 0.32, 0.4, 0.48, 0.55],
+  'dev-militaire-barre': [0, 0.35, 0.5, 0.65, 0.8, 0.95, 1.1, 1.25],
+  'elev-lat': [0, 0.04, 0.07, 0.1, 0.13, 0.16, 0.2, 0.25],
+  oiseau: [0, 0.04, 0.07, 0.1, 0.13, 0.16, 0.2, 0.25],
+  'rowing-haltere': [0, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1],
+  'rowing-barre': [0, 0.4, 0.6, 0.8, 1, 1.2, 1.4, 1.6],
+  'souleve-terre': [0, 0.75, 1, 1.5, 2, 2.5, 2.75, 3],
+  swing: [0, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
+  shrug: [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1, 1.2],
+  curl: [0, 0.08, 0.12, 0.17, 0.22, 0.28, 0.34, 0.4],
+  'curl-incline': [0, 0.06, 0.1, 0.14, 0.18, 0.23, 0.28, 0.33],
+  'curl-marteau': [0, 0.09, 0.13, 0.18, 0.24, 0.3, 0.36, 0.42],
+  'curl-barre': [0, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 0.95],
+  'ext-triceps': [0, 0.1, 0.15, 0.22, 0.3, 0.38, 0.46, 0.55],
+  'barre-front': [0, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 0.95],
+  kickback: [0, 0.04, 0.06, 0.09, 0.12, 0.15, 0.18, 0.22],
+  farmer: [0, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1],
+  'squat-goblet': [0, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75],
+  'squat-barre': [0, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2.25],
+  'sdt-roumain': [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9],
+  'mollets-assis': [0, 0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.6],
+};
+for (const m of MOVES) {
+  if (STD[m.id]) m.std = STD[m.id];
+  if (m.id === 'rowing-haltere') m.uni = true;
+  const goals = GOALS[m.id];
+  const bwf = BWF[m.id];
+  (m.variants || []).forEach((x, i) => {
+    if (goals) x.goal = goals[i];
+    if (UNI[m.id]?.includes(x.rank)) x.uni = true;
+    if (bwf !== undefined) x.bw = Array.isArray(bwf) ? bwf[i] : bwf;
+    if (goals?.[i]?.secs && !m.time) x.time = true;
+  });
+}
+// la variante « front lever » est tenue : 10 s
+for (const x of MOVES.find((m) => m.id === 'releves-jambes')!.variants!) if (x.rank === 'SSS') x.secs = 10;
+
+/* ---------- Poids de corps (pour les rangs des mouvements chargés) ---------- */
+export const BW_DEFAULT = 75;
+let BW = BW_DEFAULT;
+let BW_KNOWN = false;
+/** Poids de corps utilisé pour les calculs (le dernier noté, sinon 75 kg). */
+export function setGymBodyWeight(kg: number | null | undefined) {
+  BW_KNOWN = !!kg && kg > 25;
+  BW = BW_KNOWN ? kg! : BW_DEFAULT;
+}
+export const getBW = () => BW;
+export const isBWKnown = () => BW_KNOWN;
+
+/** Répétitions du défi des mouvements chargés. */
+export const CH_REPS = 8;
+/** Max estimé sur une répétition (formule d'Epley, plafonnée à 15 répétitions). */
+export const e1rm = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + Math.min(15, reps) / 30));
+
+function roundKg(m: Move, kg: number, up = true) {
+  const step = m.equip.some((n) => n === 'barbell') ? 2.5 : kg < 20 ? 1 : 2;
+  const f = up ? Math.ceil : Math.round;
+  return Math.max(step, f(kg / step - 0.001) * step);
+}
+/** Charge du défi pour atteindre un rang (mouvements chargés). */
+export function challengeKg(m: Move, i: number, bw = BW): number {
+  const t = m.std![i] * bw;
+  return roundKg(m, m.time ? t : t / (1 + CH_REPS / 30));
+}
+/** Rang atteint par une série (mouvements chargés). */
+export function perfRank(m: Move, kg: number, reps = 0, secs = 0, bw = BW): Rank {
+  if (!m.std || !kg) return 'E';
+  const ratio = (m.time ? (secs >= 30 ? kg : 0) : e1rm(kg, reps || 1)) / bw;
+  let r = 0;
+  m.std.forEach((x, i) => {
+    if (ratio >= x * 0.995) r = i;
+  });
+  return RANKS[r];
+}
+
 export const MOVE: Record<string, Move> = Object.fromEntries(MOVES.map((m) => [m.id, m]));
 
 /* ---------- Échelle de rangs d'un mouvement ---------- */
@@ -872,22 +1024,31 @@ export interface Step {
   hint?: string;
   anim: string;
   needs: Need[];
-  kg?: number; // charge du palier (mouvement chargé) ou lest conseillé
+  kg?: number; // charge du défi (mouvement chargé) ou lest conseillé
   secs?: number;
+  goal?: Goal; // défi pour débloquer le rang suivant (paliers)
+  uni?: boolean;
+  bw?: number;
+  time?: boolean;
 }
 
 const fmtKg = (n: number) => String(n).replace('.', ',');
 
-export function ladder(m: Move): Step[] {
-  if (m.tiers) {
-    return RANKS.map((rank, i) => ({
-      rank,
-      name: `${m.name} · ${fmtKg(m.tiers![i])} kg${m.perHand ? ' par main' : ''}`,
-      hint: i === 0 ? 'Pour apprendre le geste' : `À partir de ${fmtKg(m.tiers![i])} kg`,
-      anim: m.anim,
-      needs: m.equip,
-      kg: m.tiers![i],
-    }));
+export function ladder(m: Move, bw = BW): Step[] {
+  if (m.std) {
+    return RANKS.map((rank, i) => {
+      const kg = i ? challengeKg(m, i, bw) : roundKg(m, challengeKg(m, 1, bw) * 0.6, false);
+      return {
+        rank,
+        name: `${m.name} · ${fmtKg(kg)} kg${m.perHand ? ' par main' : ''}`,
+        hint: i === 0 ? 'Pour apprendre le geste' : m.time ? `${fmtKg(kg)} kg pendant 30 s` : `${CH_REPS} répétitions à ${fmtKg(kg)} kg`,
+        anim: m.anim,
+        needs: m.equip,
+        kg,
+        uni: m.uni,
+        time: m.time,
+      };
+    });
   }
   return (m.variants || []).map((x) => ({
     rank: x.rank,
@@ -897,7 +1058,18 @@ export function ladder(m: Move): Step[] {
     needs: [...m.equip, ...(x.equip || [])],
     kg: x.kg,
     secs: x.secs,
+    goal: x.goal,
+    uni: x.uni,
+    bw: x.bw,
+    time: x.time || m.time,
   }));
+}
+
+/** « 3 × 12 », « 3 × 45 s », « 3 × 6 par côté », « + 10 kg » */
+export function goalText(st: Step): string {
+  const gl = st.goal;
+  if (!gl) return '';
+  return `${gl.sets} × ${gl.secs ? `${gl.secs} s` : gl.reps}${st.uni ? ' par côté' : ''}${st.kg ? ` avec ${fmtKg(st.kg)} kg` : ''}`;
 }
 
 export function stepOf(m: Move, rank?: Rank): Step {
@@ -914,14 +1086,9 @@ export const missing = (needs: Need[], equip: EquipmentId[]) =>
     .map((n) => (Array.isArray(n) ? n.map((x) => EQUIP_LABEL[x].toLowerCase()).join(' ou ') : EQUIP_LABEL[n].toLowerCase()));
 export const moveAvailable = (m: Move, equip: EquipmentId[]) => ladder(m).some((s) => canDo(s.needs, equip));
 
-/** Rang atteint avec une charge donnée (mouvements chargés). */
+/** Rang qu'atteindrait une charge (mouvements chargés, défi de 8 répétitions). */
 export function rankForWeight(m: Move, kg: number): Rank {
-  if (!m.tiers) return 'C';
-  let r: Rank = 'E';
-  m.tiers.forEach((t, i) => {
-    if (kg >= t) r = RANKS[i];
-  });
-  return r;
+  return perfRank(m, kg, CH_REPS);
 }
 
 /** Mouvements proposés pour les muscles (et zones) choisis, avec le matériel disponible. */
@@ -960,7 +1127,7 @@ export function moveOf(ex: Exercise): Move | undefined {
 /** Rang d'un exercice : choisi, sinon déduit de la charge. */
 export function rankOf(ex: Exercise, m = moveOf(ex)): Rank | undefined {
   if (!m) return ex.rank;
-  if (m.tiers) return rankForWeight(m, ex.weight || 0);
+  if (m.std) return perfRank(m, ex.weight || 0, ex.nreps || parseInt(ex.reps || '', 10) || m.def.reps || CH_REPS, ex.secs || m.def.secs);
   return ex.rank || stepOf(m).rank;
 }
 
@@ -971,6 +1138,10 @@ export function animOf(ex: Exercise, m = moveOf(ex)): string {
 }
 
 export const isTimed = (ex: Exercise, m = moveOf(ex)) => !!ex.secs || !!m?.time;
+/** Exercice fait un côté puis l'autre ? */
+export const isUni = (ex: Exercise, m = moveOf(ex)) => !!m && !!stepOf(m, rankOf(ex, m)).uni;
+/** Part du poids de corps soulevée (tonnage). */
+export const bwFactor = (ex: Exercise, m = moveOf(ex)) => (m ? stepOf(m, rankOf(ex, m)).bw || 0 : 0);
 
 /** Durée d'une série (s). */
 export function setSeconds(ex: Exercise, m = moveOf(ex)): number {
@@ -1028,7 +1199,7 @@ export function newExercise(m: Move, rank: Rank, id: string): Exercise {
   return {
     id,
     ref: m.id,
-    name: m.tiers ? m.name : st.name,
+    name: m.std ? m.name : st.name,
     rank,
     sets: m.def.sets,
     nreps: secs ? undefined : m.def.reps,

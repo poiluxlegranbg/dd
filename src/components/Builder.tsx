@@ -5,18 +5,21 @@
 //      puis sa variante sur l'échelle de rangs E → SSS et ses réglages ;
 //   3. on organise la séance, on la nomme, on la planifie, et elle rejoint la bibliothèque.
 import { useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { ArrowDown, ArrowUp, CalendarDays, Check, Dumbbell, GripVertical, Lock, Pencil, Plus, Save, Sparkles, Timer, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, Check, Dumbbell, Flame, GripVertical, Lock, Pencil, Plus, Save, Sparkles, Timer, Trash2, X } from 'lucide-react';
 import { useApp } from '../app-context';
 import { Athlete } from './Athlete';
 import { Body } from './Body';
 import { Counter, EquipIcon, MonthGrid, RankBadge, Stage, secText } from './GymBits';
 import { hasZones, MuscleZones } from './MuscleZones';
+import { PlacementSheet } from './Placement';
 import { Empty, Sheet } from './ui';
 import { getProgram, setProgram, uid, useDocs } from '../lib/data';
 import {
   animOf,
   autoName,
   canDo,
+  CH_REPS,
+  goalText,
   DEFAULT_EQUIPMENT,
   durationText,
   EQUIPMENT,
@@ -25,8 +28,10 @@ import {
   missing,
   moveOf,
   musclesOf,
+  perfRank,
   RANK_INFO,
-  rankForWeight,
+  rankIndex,
+  RANKS,
   rankOf,
   restOf,
   sessionSeconds,
@@ -41,6 +46,7 @@ import {
 } from '../lib/gym';
 import { DOW_SHORT, monthOf, shortDate, todayKey, weekday } from '../lib/date';
 import { MUSCLE_LABEL, MUSCLES } from '../lib/labels';
+import { progressOf } from '../lib/progress';
 import { store } from '../lib/store';
 import type { EquipmentId, Exercise, MuscleId, Rank, SessionPlan, SportProgram } from '../lib/types';
 
@@ -50,6 +56,7 @@ const kgText = (n: number) => String(n).replace('.', ',');
 
 /* ================= Carte d'exercice proposé ================= */
 function ExoCard({ move, equip, count, onPick }: { move: Move; equip: EquipmentId[]; count: number; onPick: () => void }) {
+  const me = progressOf(useDocs())[move.id];
   const l = ladder(move);
   const ok = l.map((s) => canDo(s.needs, equip));
   const shown = l[ok[2] ? 2 : Math.max(0, ok.indexOf(true))];
@@ -60,6 +67,11 @@ function ExoCard({ move, equip, count, onPick }: { move: Move; equip: EquipmentI
       </span>
       <span className="exo-info">
         <b>{move.name}</b>
+        {me?.touched ? (
+          <span className="exo-me">
+            Ton rang <RankBadge rank={me.rank} size="sm" />
+          </span>
+        ) : null}
         <span className="exo-mus">
           {move.muscles.map((m) => (
             <i key={m}>{MUSCLE_LABEL[m]}</i>
@@ -74,7 +86,7 @@ function ExoCard({ move, equip, count, onPick }: { move: Move; equip: EquipmentI
           {l.map((s, i) => (
             <i key={s.rank} className={ok[i] ? 'ok' : ''} style={{ '--rk': RANK_INFO[s.rank].color } as CSSProperties} />
           ))}
-          <small>{move.tiers ? `${kgText(move.tiers[0])} → ${kgText(move.tiers[7])} kg` : `${l.find((_, i) => ok[i])?.rank || 'E'} → ${[...l].reverse().find((s) => canDo(s.needs, equip))?.rank || 'SSS'}`}</small>
+          <small>{move.std ? `${kgText(l[0].kg || 0)} → ${kgText(l[7].kg || 0)} kg` : `${l.find((_, i) => ok[i])?.rank || 'E'} → ${[...l].reverse().find((s) => canDo(s.needs, equip))?.rank || 'SSS'}`}</small>
         </span>
         <span className="exo-gear">
           {move.equip.length ? (
@@ -104,34 +116,61 @@ function ExoCard({ move, equip, count, onPick }: { move: Move; equip: EquipmentI
 }
 
 /* ================= Fiche d'un exercice : niveau et réglages ================= */
+type Status = 'done' | 'cur' | 'next' | 'locked';
+
 export function ExoSheet({ move, equip, initial, onSave, onClose }: { move: Move; equip: EquipmentId[]; initial?: Exercise; onSave: (ex: Exercise) => void; onClose: () => void }) {
+  const { openSheet } = useApp();
+  const docs = useDocs();
+  const state = progressOf(docs)[move.id];
+  const unlocked: Rank = state?.rank || 'E';
+  const ui = rankIndex(unlocked);
+  const weighted = !!move.std;
   const l = ladder(move);
   const can = (s: Step) => canDo(s.needs, equip);
-  const first = initial ? rankOf(initial, move)! : (l.find((s) => s.rank === 'C' && can(s)) || l.find(can) || l[0]).rank;
-  const step0 = stepOf(move, first);
+  // statut de chaque niveau : validé, ton niveau, prochain défi, verrouillé
+  const status = (i: number): Status =>
+    weighted ? (i < ui ? 'done' : i === ui ? 'cur' : i === ui + 1 ? 'next' : 'locked') : i < ui || (i === ui && state?.legend) ? 'done' : i === ui ? 'cur' : 'locked';
+  const initRank = initial ? rankOf(initial, move) : undefined;
+  const open = (i: number) => can(l[i]) && (status(i) !== 'locked' || l[i].rank === initRank);
+  const startIdx = (() => {
+    if (initial) return Math.max(0, l.findIndex((s) => s.rank === initRank));
+    for (let i = ui; i >= 0; i--) if (can(l[i])) return i;
+    return Math.max(0, l.findIndex(can));
+  })();
+  const step0 = l[startIdx] || l[0];
   const timed = !!move.time;
-  const [rank, setRank] = useState<Rank>(first);
-  const [sets, setSets] = useState(initial?.sets ?? move.def.sets);
-  const [reps, setReps] = useState(initial?.nreps ?? (parseInt(initial?.reps || '', 10) || move.def.reps || 10));
-  const [secs, setSecs] = useState(initial?.secs ?? step0.secs ?? move.def.secs ?? 30);
+  const [rank, setRank] = useState<Rank>(step0.rank);
+  const [sets, setSets] = useState(initial?.sets ?? step0.goal?.sets ?? move.def.sets);
+  const [reps, setReps] = useState(initial?.nreps ?? (parseInt(initial?.reps || '', 10) || step0.goal?.reps || (weighted ? CH_REPS : move.def.reps) || 10));
+  const [secs, setSecs] = useState(initial?.secs ?? step0.goal?.secs ?? step0.secs ?? move.def.secs ?? 30);
   const [rest, setRest] = useState(initial?.rest ?? move.def.rest);
   const [weight, setWeight] = useState(initial?.weight ?? step0.kg ?? 0);
-  const live: Rank = move.tiers ? rankForWeight(move, weight) : rank;
+  const live: Rank = weighted ? perfRank(move, weight, timed ? 0 : reps, timed ? secs : 0) : rank;
   const st = stepOf(move, live);
   const pick = (s: Step) => {
     setRank(s.rank);
     setWeight(s.kg ?? 0);
-    if (s.secs) setSecs(s.secs);
+    if (weighted) {
+      if (timed) setSecs(30);
+      else setReps(CH_REPS);
+      return;
+    }
+    if (s.goal) {
+      setSets(s.goal.sets);
+      if (s.goal.secs) setSecs(s.goal.secs);
+      if (s.goal.reps) setReps(s.goal.reps);
+    } else if (s.secs) setSecs(s.secs);
   };
   const zoneMuscle = move.muscles.find((m) => hasZones(m) && ZONES[m]!.some((z) => move.zones?.includes(z.id)));
-  const setTime = timed ? secs : Math.round(reps * (move.tempo || 3));
+  const uni = !!st.uni;
+  const setTime = (timed ? secs : Math.round(reps * (move.tempo || 3))) * (uni ? 2 : 1);
   const total = sets * setTime + (sets - 1) * rest;
   const save = () => {
     const ex: Exercise = {
       id: initial?.id || uid(),
       ref: move.id,
-      name: move.tiers ? move.name : st.name,
-      rank: move.tiers ? undefined : live,
+      name: weighted ? move.name : st.name,
+      rank: weighted ? undefined : live,
       sets,
       nreps: timed ? undefined : reps,
       secs: timed ? secs : undefined,
@@ -142,6 +181,9 @@ export function ExoSheet({ move, equip, initial, onSave, onClose }: { move: Move
     onSave(ex);
     onClose();
   };
+  const test = () => openSheet((c) => <PlacementSheet move={move} onClose={c} />);
+  const nx = state?.next;
+  const hand = move.perHand ? ' par main' : '';
   return (
     <Sheet
       title={move.name}
@@ -150,6 +192,7 @@ export function ExoSheet({ move, equip, initial, onSave, onClose }: { move: Move
         <>
           <span className="xs-sum">
             {sets} × {timed ? secText(secs) : reps}
+            {uni ? ' par côté' : ''}
             {weight ? ` · ${kgText(weight)} kg` : ''} · ≈ {durationText(total)}
           </span>
           <button type="button" className="btn primary xs-add" onClick={save}>
@@ -167,7 +210,7 @@ export function ExoSheet({ move, equip, initial, onSave, onClose }: { move: Move
           <div className="xs-side">
             <RankBadge rank={live} size="xl" label />
             <p className="xs-variant" key={st.name}>
-              {move.tiers ? `${kgText(weight)} kg${move.perHand ? ' par main' : ''}` : st.name}
+              {weighted ? `${kgText(weight)} kg${hand}` : st.name}
             </p>
             <p className="xs-mus">
               {move.muscles.map((m) => (
@@ -185,24 +228,84 @@ export function ExoSheet({ move, equip, initial, onSave, onClose }: { move: Move
             ) : null}
           </div>
         </div>
+
+        {/* où j'en suis, en une phrase */}
+        <div className="xs-me" style={{ '--rk': RANK_INFO[unlocked].color } as CSSProperties}>
+          <RankBadge rank={unlocked} size="lg" />
+          <div className="xs-me-t">
+            <b>{state?.touched ? `Ton rang : ${unlocked} · ${RANK_INFO[unlocked].label}` : 'Tu commences au rang E'}</b>
+            {state?.legend ? (
+              <span>Légende : tu as réussi le défi ultime.</span>
+            ) : nx && (weighted ? ui < 7 : true) ? (
+              <>
+                <span>
+                  <Flame aria-hidden="true" /> {weighted ? 'Prochain défi' : 'Ton défi'} : <b>{nx.text}</b>
+                  {weighted ? ` → rang ${nx.rank}` : ui < 7 ? ` → débloque le rang ${nx.rank}` : ' → Légende'}
+                </span>
+                <span className="xs-bar" role="progressbar" aria-label="Avancée vers le défi" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(nx.progress * 100)}>
+                  <i style={{ width: `${Math.round(nx.progress * 100)}%` }} />
+                </span>
+              </>
+            ) : (
+              <span>Tu es au sommet.</span>
+            )}
+          </div>
+        </div>
         <p className="xs-tip">
           <Sparkles aria-hidden="true" /> {move.tip}
         </p>
 
         <h3 className="xs-h">Choisis ton niveau</h3>
+        <p className="xs-how">
+          {weighted
+            ? `Chaque rang est un défi : ${timed ? 'tenir 30 s' : `${CH_REPS} répétitions`} avec la charge indiquée. Tu peux prendre le poids que tu veux, ton rang monte dès que tu réussis.`
+            : 'Réussis le défi de ton niveau pendant une séance pour débloquer le suivant.'}
+          <button type="button" className="link-btn" onClick={test}>
+            Tu fais déjà mieux ? Test de niveau
+          </button>
+        </p>
         <ol className="ladder" aria-label="Niveaux, du plus facile au plus dur">
           {l.map((s, i) => {
             const ok = can(s);
+            const stt = status(i);
             const on = s.rank === live;
+            const enabled = open(i);
+            const sub = !ok
+              ? `Il faut : ${missing(s.needs, equip).join(', ')}`
+              : weighted
+                ? stt === 'done'
+                  ? 'Rang atteint'
+                  : stt === 'cur'
+                    ? i === 0 && !state?.touched
+                      ? 'Pour apprendre le geste'
+                      : 'Ton rang actuel'
+                    : stt === 'next'
+                      ? `Prochain défi : ${s.hint}`
+                      : `Verrouillé : ${s.hint}`
+                : stt === 'done'
+                  ? `Validé · défi ${goalText(s)}`
+                  : stt === 'cur'
+                    ? `Ton niveau · défi : ${goalText(s)}`
+                    : `Réussis d’abord le défi du rang ${RANKS[i - 1]}`;
             return (
-              <li key={s.rank} style={{ '--rk': RANK_INFO[s.rank].color, '--i': i } as CSSProperties}>
-                <button type="button" className={on ? 'on' : ''} aria-pressed={on} disabled={!ok} onClick={() => pick(s)}>
+              <li key={s.rank} className={`st-${stt}`} style={{ '--rk': RANK_INFO[s.rank].color, '--i': i } as CSSProperties}>
+                <button type="button" className={on ? 'on' : ''} aria-pressed={on} disabled={!enabled} onClick={() => pick(s)}>
                   <RankBadge rank={s.rank} />
                   <span className="ld-txt">
-                    <b>{move.tiers ? `${kgText(s.kg!)} kg${move.perHand ? ' par main' : ''}` : s.name}</b>
-                    <small>{ok ? s.hint || RANK_INFO[s.rank].label : `Il faut : ${missing(s.needs, equip).join(', ')}`}</small>
+                    <b>{weighted ? `${kgText(s.kg!)} kg${hand}` : s.name}</b>
+                    <small>{sub}</small>
                   </span>
-                  {ok ? on ? <Check className="ld-ok" strokeWidth={3} /> : null : <Lock className="ld-lock" aria-hidden="true" />}
+                  {!ok || (stt === 'locked' && !enabled) ? (
+                    <Lock className="ld-lock" aria-hidden="true" />
+                  ) : stt === 'done' ? (
+                    <span className="ld-done" aria-label="Validé">
+                      <Check strokeWidth={3} />
+                    </span>
+                  ) : stt === 'next' || (stt === 'cur' && !weighted) ? (
+                    <Flame className="ld-fire" aria-hidden="true" />
+                  ) : on ? (
+                    <Check className="ld-ok" strokeWidth={3} />
+                  ) : null}
                 </button>
               </li>
             );
@@ -213,12 +316,12 @@ export function ExoSheet({ move, equip, initial, onSave, onClose }: { move: Move
         <div className="xs-params">
           <Counter label="Séries" value={sets} onChange={setSets} min={1} max={10} big />
           {timed ? (
-            <Counter label="Durée" value={secs} onChange={setSecs} min={5} max={600} step={(v, d) => (v + (d < 0 ? -1 : 0) < 60 ? 5 : 15)} format={secText} big />
+            <Counter label={uni ? 'Durée par côté' : 'Durée'} value={secs} onChange={setSecs} min={5} max={600} step={(v, d) => (v + (d < 0 ? -1 : 0) < 60 ? 5 : 15)} format={secText} big />
           ) : (
-            <Counter label="Répétitions" value={reps} onChange={setReps} min={1} max={100} big />
+            <Counter label={uni ? 'Répétitions par côté' : 'Répétitions'} value={reps} onChange={setReps} min={1} max={100} big />
           )}
           <Counter
-            label={move.tiers ? (move.perHand ? 'Poids par main' : 'Poids') : 'Charge ajoutée'}
+            label={weighted ? (move.perHand ? 'Poids par main' : 'Poids') : 'Charge ajoutée'}
             value={weight}
             onChange={setWeight}
             min={0}
@@ -231,9 +334,10 @@ export function ExoSheet({ move, equip, initial, onSave, onClose }: { move: Move
             big
           />
         </div>
-        {move.tiers ? (
+        {weighted ? (
           <p className="xs-live" key={live}>
-            Avec {kgText(weight)} kg : <RankBadge rank={live} size="sm" /> {RANK_INFO[live].label}
+            {timed ? `${kgText(weight)} kg pendant ${secText(secs)}` : `${reps} × ${kgText(weight)} kg`} : <RankBadge rank={live} size="sm" /> {RANK_INFO[live].label}
+            {rankIndex(live) > ui ? ' · réussis-le pour monter de rang !' : ''}
           </p>
         ) : null}
         <div className="xs-rest" role="group" aria-label="Repos entre les séries">
