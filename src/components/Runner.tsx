@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { ArrowLeftRight, Check, Minus, Pause, Play, Plus, SkipBack, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
 import { useApp } from '../app-context';
 import { clock, RankBadge, secText, Stage } from './GymBits';
-import { GymScene, type SceneMode } from './GymScene';
+import { DecorButton, GymScene, type SceneMode } from './GymScene';
 import { RankUp, type RankUpItem } from './RankUp';
 import { Recap } from './Recap';
 import { finishTraining, getProgram } from '../lib/data';
@@ -351,8 +351,25 @@ export function Runner({ session, date, onClose }: { session: SessionPlan; date:
   }
 
   return (
-    <Stage label={`Séance : ${session.name}`} onClose={quit} className={`runner k-${ph.kind}${paused !== null ? ' paused' : ''}`}>
-      <div className="rn-bg" aria-hidden="true" />
+    <Stage label={`Séance : ${session.name}`} onClose={quit} className={`runner full k-${ph.kind}${paused !== null ? ' paused' : ''}`}>
+      <GymScene
+        session={session}
+        exIndex={ph.ex}
+        nextIndex={nextWork?.ex}
+        mode={mode}
+        mirror={mirror}
+        anim={animOf(ex, move)}
+        muscles={move?.muscles}
+        tempo={tempo}
+        t0={startAt}
+        paused={paused !== null}
+        left={left}
+        dur={dur}
+        elapsed={elapsed}
+        label={ph.kind === 'work' ? `Démonstration : ${ex.name}` : 'Le mannequin récupère'}
+        reps={!timed}
+        full
+      />
       <div className="rn-vert" style={{ '--rk': rkColor } as CSSProperties} aria-hidden="true" key={phrase}>
         <span>
           {phrase} · {phrase} · {phrase} · {phrase} ·
@@ -371,6 +388,7 @@ export function Runner({ session, date, onClose }: { session: SessionPlan; date:
         <span className="rn-total" aria-label={`Temps écoulé : ${clock(totalSec)}`}>
           {clock(totalSec)}
         </span>
+        <DecorButton />
         <button type="button" className="icon-btn" onClick={() => setSound((s) => !s)} aria-label={sound ? 'Couper le son' : 'Activer le son'} aria-pressed={sound}>
           {sound ? <Volume2 /> : <VolumeX />}
         </button>
@@ -382,23 +400,7 @@ export function Runner({ session, date, onClose }: { session: SessionPlan; date:
       </ol>
 
       <main className="rn-main">
-        <GymScene
-          session={session}
-          exIndex={ph.ex}
-          nextIndex={nextWork?.ex}
-          mode={mode}
-          mirror={mirror}
-          anim={animOf(ex, move)}
-          muscles={move?.muscles}
-          tempo={tempo}
-          t0={startAt}
-          paused={paused !== null}
-          left={left}
-          dur={dur}
-          elapsed={elapsed}
-          label={ph.kind === 'work' ? `Démonstration : ${ex.name}` : 'Le mannequin récupère'}
-          reps={!timed}
-        />
+        <div className="rn-hud">
         <div className={`rn-count${showReps ? ' reps' : ''}`} aria-live="off">
           <span className="rn-kind">
             {paused !== null ? 'En pause' : ph.kind === 'work' && ph.side ? SIDE_LABEL[ph.side] : KIND_LABEL[ph.kind]}
@@ -475,6 +477,7 @@ export function Runner({ session, date, onClose }: { session: SessionPlan; date:
               {ph.kind === 'prep' && move ? <p className="rn-tip">{move.tip}</p> : null}
             </>
           )}
+        </div>
         </div>
       </main>
 

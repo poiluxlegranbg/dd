@@ -1,11 +1,12 @@
 // Panthéon : mon rang d'athlète, le rang de chaque muscle (couleurs sur le mannequin)
 // et le rang de chaque exercice, avec le prochain défi à relever.
 import { useState, type CSSProperties } from 'react';
-import { ChevronDown, Crown, Flame, Gauge, Scale, Trophy } from 'lucide-react';
+import { ChevronDown, Crown, Dumbbell, Flame, Gauge, Scale, Sparkles, Trophy } from 'lucide-react';
 import { useApp } from '../app-context';
 import { Athlete } from './Athlete';
 import { Body } from './Body';
 import { Counter, RankBadge } from './GymBits';
+import { PantheonStage } from './PantheonStage';
 import { PlacementSheet } from './Placement';
 import { Sheet } from './ui';
 import { latestWeight, updateDay, useDocs } from '../lib/data';
@@ -74,34 +75,37 @@ function TestList({ onClose }: { onClose: () => void }) {
   );
 }
 
-function ExCard({ st, onTest }: { st: MoveState; onTest: () => void }) {
+/** Muscles vus de face ou de dos sur la vignette. */
+const BACK: MuscleId[] = ['dos', 'trapezes', 'lombaires', 'fessiers', 'ischios', 'triceps', 'mollets'];
+
+function ExCard({ st, onTest, i }: { st: MoveState; onTest: () => void; i: number }) {
   const m = st.move;
   const step = stepOf(m, st.rank);
   const nx = st.next;
   const last = st.perfs.slice(-6);
   const top = Math.max(1, ...last.map((p) => p.value));
+  const hot = rankIndex(st.rank) >= 5;
   return (
-    <article className="pt-ex" style={{ '--rk': RANK_INFO[st.rank].color } as CSSProperties}>
+    <article className={`pt-ex${hot ? ' hot' : ''}`} style={{ '--rk': RANK_INFO[st.rank].color, '--i': i } as CSSProperties}>
       <span className="pt-ex-fig">
         <Athlete anim={step.anim} muscles={m.muscles} tempo={m.tempo} size={112} label={`Démonstration : ${step.name}`} />
       </span>
       <div className="pt-ex-t">
         <div className="pt-ex-h">
           <b>{m.name}</b>
-          <RankBadge rank={st.rank} size="md" />
         </div>
         <small className="pt-ex-v">{m.std ? RANK_INFO[st.rank].label : step.name}</small>
         {st.record ? (
           <span className="pt-rec">
-            <Trophy aria-hidden="true" /> Record : {perfText(st.record)}
+            <Trophy aria-hidden="true" /> {perfText(st.record)}
           </span>
         ) : (
           <span className="pt-rec dim">Placé par le test de niveau</span>
         )}
         {last.length > 1 ? (
           <span className="pt-spark" aria-hidden="true">
-            {last.map((p, i) => (
-              <i key={i} className={i === last.length - 1 ? 'cur' : ''} style={{ height: `${Math.max(12, (p.value / top) * 100)}%` }} />
+            {last.map((p, k) => (
+              <i key={k} className={k === last.length - 1 ? 'cur' : ''} style={{ height: `${Math.max(12, (p.value / top) * 100)}%` }} />
             ))}
           </span>
         ) : null}
@@ -112,7 +116,7 @@ function ExCard({ st, onTest }: { st: MoveState; onTest: () => void }) {
         ) : nx && (m.std ? rankIndex(st.rank) < 7 : true) ? (
           <span className="pt-next">
             <span>
-              <Flame aria-hidden="true" /> Défi : {nx.text} → {m.std || rankIndex(st.rank) < 7 ? `rang ${nx.rank}` : 'Légende'}
+              <Flame aria-hidden="true" /> {nx.text} → {m.std || rankIndex(st.rank) < 7 ? `rang ${nx.rank}` : 'Légende'}
             </span>
             <span className="xs-bar">
               <i style={{ width: `${Math.round(nx.progress * 100)}%` }} />
@@ -120,6 +124,9 @@ function ExCard({ st, onTest }: { st: MoveState; onTest: () => void }) {
           </span>
         ) : null}
       </div>
+      <span className="pt-ex-rank">
+        <RankBadge rank={st.rank} size="lg" />
+      </span>
       <button type="button" className="link-btn pt-test" onClick={onTest} aria-label={`Test de niveau : ${m.name}`}>
         <Gauge aria-hidden="true" /> Test
       </button>
@@ -133,6 +140,7 @@ export function Pantheon() {
   const prog = progressOf(docs);
   const mus = musclesOf(docs);
   const ath = athleteOf(docs);
+  const [tab, setTab] = useState<'ex' | 'mu'>('ex');
   const [showAll, setShowAll] = useState(false);
   const touched = Object.values(prog)
     .filter((p) => p.touched)
@@ -144,41 +152,46 @@ export function Pantheon() {
   const next: Rank | undefined = RANKS[ai + 1];
   const frac = ath.value - ai;
   const test = (m: Move) => openSheet((c) => <PlacementSheet move={m} onClose={c} />);
-  const color = RANK_INFO[ath.rank].color;
   return (
     <div className="pt">
-      <section className="card pt-hero" style={{ '--rk': color } as CSSProperties}>
-        <div className="pt-body">
-          <Body muscles={[]} colors={colors} state="done" view="both" size={200} label="Mes muscles, colorés selon leur rang" />
-        </div>
-        <div className="pt-me">
-          <span className="eyebrow">
-            <Crown aria-hidden="true" /> Rang d’athlète
-          </span>
-          <div className="pt-medal" aria-hidden="true">
-            <span className="pt-flame" />
-            <b>{ath.rank}</b>
-          </div>
-          <h2>{RANK_INFO[ath.rank].label}</h2>
-          <p className="pt-sub">La moyenne de tes 14 muscles.</p>
+      <section className="pt-stage">
+        <PantheonStage rank={ath.rank} colors={colors} />
+      </section>
+      <section className="pt-hud">
           {next ? (
             <div className="pt-up">
               <span>
-                Vers le rang {next} · {Math.round(frac * 100)} %
+                <Crown aria-hidden="true" /> {RANK_INFO[ath.rank].label} · vers le rang {next} : {Math.round(frac * 100)} %
               </span>
               <span className="xs-bar">
-                <i style={{ width: `${Math.round(frac * 100)}%` }} />
+                <i style={{ width: `${Math.max(3, Math.round(frac * 100))}%` }} />
               </span>
             </div>
-          ) : null}
+          ) : (
+            <div className="pt-up">
+              <span>
+                <Crown aria-hidden="true" /> Légende absolue
+              </span>
+            </div>
+          )}
           <div className="pt-btns">
-            <button type="button" className="btn soft" onClick={() => openSheet((c) => <TestList onClose={c} />)}>
+            <button type="button" className="btn pt-gold" onClick={() => openSheet((c) => <TestList onClose={c} />)}>
               <Gauge /> Test de niveau
             </button>
-            <button type="button" className="btn ghost" onClick={() => openSheet((c) => <WeightSheet onClose={c} />)}>
+            <button type="button" className="btn pt-glass" onClick={() => openSheet((c) => <WeightSheet onClose={c} />)}>
               <Scale /> {isBWKnown() ? `${kg(getBW())} kg` : 'Mon poids'}
             </button>
           </div>
+      </section>
+
+      <section className="pt-side">
+        <div className="pt-tabs seg" role="tablist" aria-label="Panthéon">
+          <button type="button" role="tab" aria-selected={tab === 'ex'} className={tab === 'ex' ? 'on' : ''} onClick={() => setTab('ex')}>
+            <Dumbbell aria-hidden="true" /> Exercices <small>{touched.length}</small>
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'mu'} className={tab === 'mu' ? 'on' : ''} onClick={() => setTab('mu')}>
+            <Sparkles aria-hidden="true" /> Muscles
+          </button>
         </div>
         <ol className="pt-scale" aria-label="Couleurs des rangs">
           {RANKS.map((r) => (
@@ -187,64 +200,67 @@ export function Pantheon() {
             </li>
           ))}
         </ol>
-      </section>
-
-      <section className="card">
-        <h2 className="card-title">Mes muscles</h2>
-        <p className="pt-help">Le rang d’un muscle, c’est la moyenne de tes 2 meilleurs exercices pour ce muscle.</p>
-        <ul className="pt-mus">
-          {[...MUSCLES]
-            .sort((a, b) => mus[b].value - mus[a].value)
-            .map((m) => {
-              const ms = mus[m];
-              const on = ms.top.length > 0;
-              const f = ms.value - rankIndex(ms.rank);
-              return (
-                <li key={m} className={on ? '' : 'off'} style={{ '--rk': RANK_INFO[ms.rank].color } as CSSProperties}>
-                  <RankBadge rank={ms.rank} size="sm" />
-                  <span className="pt-mt">
-                    <b>{MUSCLE_LABEL[m]}</b>
-                    <small>{on ? ms.top.map((t) => t.move.name).join(' · ') : 'Pas encore travaillé'}</small>
-                  </span>
-                  <span className="xs-bar" aria-hidden="true">
-                    <i style={{ width: `${on ? Math.max(4, Math.round(f * 100)) : 0}%` }} />
-                  </span>
-                </li>
-              );
-            })}
-        </ul>
-      </section>
-
-      <section className="card">
-        <h2 className="card-title">Mes exercices</h2>
-        {touched.length ? (
-          <div className="pt-exs">
-            {touched.map((st) => (
-              <ExCard key={st.move.id} st={st} onTest={() => test(st.move)} />
-            ))}
-          </div>
-        ) : (
-          <p className="pt-help">Lance une séance guidée ou fais le test de niveau : tes exercices apparaîtront ici avec leur rang et leur prochain défi.</p>
-        )}
-        {untouched.length ? (
-          <div className="pt-todo">
-            <button type="button" className="link-btn" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
-              <ChevronDown className={showAll ? 'up' : ''} aria-hidden="true" /> Pas encore pratiqués ({untouched.length})
-            </button>
-            {showAll ? (
-              <ul>
-                {untouched.map((m) => (
-                  <li key={m.id}>
-                    <button type="button" onClick={() => test(m)}>
-                      {m.name}
-                      <small>Tester</small>
-                    </button>
-                  </li>
+        {tab === 'ex' ? (
+          <>
+            {touched.length ? (
+              <div className="pt-exs">
+                {touched.map((st, i) => (
+                  <ExCard key={st.move.id} st={st} i={i} onTest={() => test(st.move)} />
                 ))}
-              </ul>
+              </div>
+            ) : (
+              <p className="pt-help">Lance une séance guidée ou fais le test de niveau : tes exercices apparaîtront ici avec leur rang et leur prochain défi.</p>
+            )}
+            {untouched.length ? (
+              <div className="pt-todo">
+                <button type="button" className="link-btn" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+                  <ChevronDown className={showAll ? 'up' : ''} aria-hidden="true" /> Pas encore pratiqués ({untouched.length})
+                </button>
+                {showAll ? (
+                  <ul>
+                    {untouched.map((m) => (
+                      <li key={m.id}>
+                        <button type="button" onClick={() => test(m)}>
+                          {m.name}
+                          <small>Tester</small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             ) : null}
-          </div>
-        ) : null}
+          </>
+        ) : (
+          <>
+            <p className="pt-help">Le rang d’un muscle, c’est la moyenne de tes 2 meilleurs exercices pour ce muscle.</p>
+            <ul className="pt-mus">
+              {[...MUSCLES]
+                .sort((a, b) => mus[b].value - mus[a].value)
+                .map((m, i) => {
+                  const ms = mus[m];
+                  const on = ms.top.length > 0;
+                  const f = ms.value - rankIndex(ms.rank);
+                  const color = RANK_INFO[ms.rank].color;
+                  return (
+                    <li key={m} className={on ? '' : 'off'} style={{ '--rk': color, '--i': i } as CSSProperties}>
+                      <span className="pt-mu-fig">
+                        <Body muscles={[]} colors={on ? { [m]: color } : { [m]: '#b9b3c9' }} state={on ? 'done' : 'future'} view={BACK.includes(m) ? 'back' : 'front'} size={64} label={MUSCLE_LABEL[m]} />
+                      </span>
+                      <span className="pt-mt">
+                        <b>{MUSCLE_LABEL[m]}</b>
+                        <small>{on ? ms.top.map((t) => t.move.name).join(' · ') : 'Pas encore travaillé'}</small>
+                        <span className="xs-bar" aria-hidden="true">
+                          <i style={{ width: `${on ? Math.max(4, Math.round(f * 100)) : 0}%` }} />
+                        </span>
+                      </span>
+                      <RankBadge rank={ms.rank} size="md" />
+                    </li>
+                  );
+                })}
+            </ul>
+          </>
+        )}
       </section>
     </div>
   );
