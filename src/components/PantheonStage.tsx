@@ -199,37 +199,31 @@ function Laurel({ side, r = 34, cx = CX, cy = 346 }: { side: 1 | -1; r?: number;
   return <g className="ps-laurel">{leaves}</g>;
 }
 
+/** Le haut de la colonne (le fût continue sous le bord de l'écran), rang gravé juste sous le chapiteau. */
 function Column({ rank }: { rank: Rank }) {
   const info = RANK_INFO[rank];
   const long = rank.length > 1;
   return (
     <g className="ps-column">
-      <ellipse cx={CX} cy={496} rx={96} ry={10} className="ps-shadow" />
-      <rect x={134} y={466} width={132} height={28} rx={2} fill="url(#ps-marble)" className="ps-stone" />
-      <text x={CX} y={485} className="ps-engr small">
-        RANG D’ATHLÈTE
-      </text>
-      <rect x={146} y={452} width={108} height={14} rx={6} fill="url(#ps-marble)" className="ps-stone" />
-      <rect x={154} y={443} width={92} height={10} rx={5} fill="url(#ps-marble)" className="ps-stone" />
-      <path d="M166,443 L170,250 L230,250 L234,443 Z" fill="url(#ps-marble)" className="ps-stone" />
+      <path d="M166,640 L170,250 L230,250 L234,640 Z" fill="url(#ps-marble)" className="ps-stone" />
       <g className="ps-flutes">
         {[-24, -16, -8, 0, 8, 16, 24].map((dx) => (
-          <path key={dx} d={`M${CX + dx * 1.12},440 L${CX + dx},253`} />
+          <path key={dx} d={`M${CX + dx * 1.04},640 L${CX + dx},253`} />
         ))}
       </g>
       <g className="ps-carving">
-        <text x={CX} y={300} className="ps-engr">
+        <text x={CX} y={281} className="ps-engr">
           RANG
         </text>
-        <Laurel side={1} />
-        <Laurel side={-1} />
-        <text x={CX + 0.8} y={365} className={`ps-letter-sh${long ? ' long' : ''}`}>
+        <Laurel side={1} cy={326} />
+        <Laurel side={-1} cy={326} />
+        <text x={CX + 0.8} y={347} className={`ps-letter-sh${long ? ' long' : ''}`}>
           {rank}
         </text>
-        <text x={CX} y={364} className={`ps-letter${long ? ' long' : ''}`} fill="url(#ps-goldtext)">
+        <text x={CX} y={346} className={`ps-letter${long ? ' long' : ''}`} fill="url(#ps-goldtext)">
           {rank}
         </text>
-        <text x={CX} y={412} className="ps-engr title" {...(info.label.length > 7 ? { textLength: 58, lengthAdjust: 'spacingAndGlyphs' } : {})}>
+        <text x={CX} y={386} className="ps-engr title" {...(info.label.length > 7 ? { textLength: 58, lengthAdjust: 'spacingAndGlyphs' } : {})}>
           {info.label.toUpperCase()}
         </text>
       </g>
@@ -246,16 +240,16 @@ function Column({ rank }: { rank: Rank }) {
   );
 }
 
-const SPARKS = Array.from({ length: 16 }, (_, i) => ({ x: 104 + ((i * 53) % 192), y: 40 + ((i * 37) % 400), s: 0.6 + ((i * 7) % 5) / 6, d: (i * 0.37) % 3 }));
+const SPARKS = Array.from({ length: 16 }, (_, i) => ({ x: 96 + ((i * 53) % 208), y: 40 + ((i * 37) % 340), s: 0.6 + ((i * 7) % 5) / 6, d: (i * 0.37) % 3 }));
 
 /** La colonne et la statue (fond transparent). */
 export function Monument({ rank, colors, className = '' }: { rank: Rank; colors: Partial<Record<MuscleId, string>>; className?: string }) {
-  const statueH = 176;
+  const statueH = 196;
   const statueW = (statueH * 100) / 162;
   return (
-    <svg className={`ps-mon ${className}`} viewBox="92 22 216 486" style={{ '--rk': RANK_INFO[rank].color } as CSSProperties} role="img" aria-label={`Rang d’athlète ${rank}, ${RANK_INFO[rank].label}`}>
+    <svg className={`ps-mon ${className}`} viewBox="88 24 224 384" preserveAspectRatio="xMidYMax meet" style={{ '--rk': RANK_INFO[rank].color } as CSSProperties} role="img" aria-label={`Rang d’athlète ${rank}, ${RANK_INFO[rank].label}`}>
       <Defs />
-      <circle cx={CX} cy={150} r={112} fill="url(#ps-aura)" className="ps-aura" />
+      <circle cx={CX} cy={140} r={118} fill="url(#ps-aura)" className="ps-aura" />
       <Column rank={rank} />
       <g transform={`translate(${CX - statueW / 2} ${TOP - statueH * 0.975})`} className="ps-statue">
         <Body muscles={[]} colors={colors} state="done" view="front" size={statueH} label="Mon mannequin, muscles colorés selon leur rang" />

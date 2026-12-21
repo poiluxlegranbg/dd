@@ -229,23 +229,22 @@ export function PantheonHall({ onClose }: { onClose: () => void }) {
         <div className="ph-body">
           <section className="ph-mon">
             <Monument rank={ath.rank} colors={colors} />
-            <div className="pt-hud">
-              <div className="pt-up">
-                <span>
-                  <Crown aria-hidden="true" /> {next ? `${RANK_INFO[ath.rank].label} · vers le rang ${next} : ${Math.round(frac * 100)} %` : 'Légende absolue'}
-                </span>
-                {next ? (
-                  <span className="xs-bar">
-                    <i style={{ width: `${Math.max(3, Math.round(frac * 100))}%` }} />
-                  </span>
-                ) : null}
-              </div>
-            </div>
           </section>
 
           <section className="cab" aria-label="La vitrine aux reliques">
             <div className="cab-crown">
               <span className="cab-plate">{tab === 'ex' ? 'Salle des reliques' : 'Galerie des muscles'}</span>
+            </div>
+            <div className="cab-rank">
+              <span>
+                <Crown aria-hidden="true" /> Rang d’athlète {ath.rank} · {RANK_INFO[ath.rank].label}
+                {next ? ` · vers le rang ${next} : ${Math.round(frac * 100)} %` : ' · Légende absolue'}
+              </span>
+              {next ? (
+                <span className="xs-bar">
+                  <i style={{ width: `${Math.max(3, Math.round(frac * 100))}%` }} />
+                </span>
+              ) : null}
             </div>
             <div className="cab-head">
               <div className="cab-tabs" role="tablist" aria-label="Vitrine">
