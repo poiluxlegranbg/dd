@@ -3,12 +3,14 @@ import { store, type Docs } from './store';
 import type {
   DateKey,
   DayLog,
+  Exercise,
   Goal,
   Habit,
   ModuleId,
   MonthKey,
   Macros,
   Project,
+  Rank,
   SavedMeal,
   SessionPlan,
   Settings,
@@ -19,6 +21,7 @@ import type {
 import { addDays, addMonths, daysInMonth, lastDays, monthOf, nowTime, sleepHours, startOfWeek, todayKey, weekday } from './date';
 import { clamp01, hours, int, liters } from './format';
 import { FIXED_CATS, SAVINGS_CAT } from './labels';
+import { MOVE, stepOf } from './gym';
 
 /* ------------------------------------------------------------------ */
 /* Valeurs par défaut                                                  */
@@ -65,6 +68,25 @@ export const STARTER_HABITS: Habit[] = [
   { id: 'h-etirements', name: 'Étirements', days: [0, 2, 4], target: 1, createdAt: '2026-01-01' },
 ];
 
+// exercice d'exemple relié au catalogue de musculation
+function ex(id: string, ref: string, rank: Rank | undefined, sets: number, reps: number | string, rest: number, weight?: number): Exercise {
+  const m = MOVE[ref];
+  const secs = typeof reps === 'string' ? parseInt(reps, 10) : undefined;
+  const st = m ? stepOf(m, rank) : undefined;
+  return {
+    id,
+    ref,
+    name: m && !m.tiers && st ? st.name : m?.name || ref,
+    rank: m?.tiers ? undefined : rank,
+    sets,
+    nreps: secs ? undefined : (reps as number),
+    secs,
+    reps: secs ? `${secs} s` : String(reps),
+    rest,
+    weight,
+  };
+}
+
 /** Programme d'exemple (affiché tant que la personne n'a pas enregistré le sien). */
 export const STARTER_PROGRAM: SportProgram = {
   sessions: [
@@ -73,12 +95,13 @@ export const STARTER_PROGRAM: SportProgram = {
       name: 'Pectoraux, épaules & triceps',
       short: 'Push',
       muscles: ['pecs', 'epaules', 'triceps'],
+      restBetween: 120,
       exercises: [
-        { id: 'e1', name: 'Développé couché', sets: 4, reps: '8-10' },
-        { id: 'e2', name: 'Développé incliné haltères', sets: 3, reps: '10' },
-        { id: 'e3', name: 'Développé militaire', sets: 3, reps: '10' },
-        { id: 'e4', name: 'Dips', sets: 3, reps: 'max' },
-        { id: 'e5', name: 'Extension triceps à la poulie', sets: 3, reps: '12' },
+        ex('e1', 'pompes', 'C', 4, 12, 90),
+        ex('e2', 'dev-incline', undefined, 4, 10, 90, 16),
+        ex('e3', 'elev-lat', undefined, 3, 15, 60, 6),
+        ex('e4', 'dips', 'D', 3, 12, 60),
+        ex('e5', 'ext-triceps', undefined, 3, 12, 60, 10),
       ],
     },
     {
@@ -86,12 +109,13 @@ export const STARTER_PROGRAM: SportProgram = {
       name: 'Dos & biceps',
       short: 'Pull',
       muscles: ['dos', 'trapezes', 'biceps', 'avant-bras'],
+      restBetween: 120,
       exercises: [
-        { id: 'e6', name: 'Tractions', sets: 4, reps: 'max' },
-        { id: 'e7', name: 'Rowing barre', sets: 4, reps: '8-10' },
-        { id: 'e8', name: 'Tirage vertical', sets: 3, reps: '10' },
-        { id: 'e9', name: 'Curl biceps', sets: 3, reps: '12' },
-        { id: 'e10', name: 'Curl marteau', sets: 3, reps: '12' },
+        ex('e6', 'tractions', 'B', 4, 8, 120),
+        ex('e7', 'rowing-haltere', undefined, 4, 10, 75, 18),
+        ex('e8', 'oiseau', undefined, 3, 15, 60, 6),
+        ex('e9', 'curl', undefined, 3, 12, 60, 10),
+        ex('e10', 'curl-marteau', undefined, 3, 12, 60, 10),
       ],
     },
     {
@@ -99,13 +123,14 @@ export const STARTER_PROGRAM: SportProgram = {
       name: 'Séance exemple\u00a0: full body',
       short: 'Full body',
       muscles: ['quadriceps', 'fessiers', 'pecs', 'dos', 'epaules', 'abdos', 'triceps'],
+      restBetween: 90,
       exercises: [
-        { id: 'e23', name: 'Squat goblet', sets: 4, reps: '10' },
-        { id: 'e24', name: 'Pompes', sets: 4, reps: '12' },
-        { id: 'e25', name: 'Rowing haltère', sets: 4, reps: '10 / bras' },
-        { id: 'e26', name: 'Développé épaules haltères', sets: 3, reps: '12' },
-        { id: 'e27', name: 'Fentes arrière', sets: 3, reps: '10 / jambe' },
-        { id: 'e28', name: 'Gainage', sets: 3, reps: '45 s' },
+        ex('e23', 'squat-goblet', undefined, 4, 12, 75, 16),
+        ex('e24', 'pompes', 'C', 4, 12, 75),
+        ex('e25', 'rowing-haltere', undefined, 4, 10, 75, 16),
+        ex('e26', 'dev-militaire', undefined, 3, 12, 75, 10),
+        ex('e27', 'fentes', 'D', 3, 10, 60),
+        ex('e28', 'gainage', 'C', 3, '60', 45),
       ],
     },
     {
@@ -113,12 +138,13 @@ export const STARTER_PROGRAM: SportProgram = {
       name: 'Jambes & fessiers',
       short: 'Jambes',
       muscles: ['quadriceps', 'ischios', 'fessiers', 'mollets'],
+      restBetween: 120,
       exercises: [
-        { id: 'e11', name: 'Squat', sets: 4, reps: '8' },
-        { id: 'e12', name: 'Presse à cuisses', sets: 3, reps: '12' },
-        { id: 'e13', name: 'Fentes marchées', sets: 3, reps: '10 / jambe' },
-        { id: 'e14', name: 'Leg curl', sets: 3, reps: '12' },
-        { id: 'e15', name: 'Mollets debout', sets: 4, reps: '15' },
+        ex('e11', 'squat-goblet', undefined, 4, 12, 90, 20),
+        ex('e12', 'fentes', 'B', 3, 10, 75),
+        ex('e13', 'sdt-roumain', undefined, 4, 10, 90, 18),
+        ex('e14', 'hip-thrust', 'D', 3, 12, 60),
+        ex('e15', 'mollets', 'C', 4, 15, 45),
       ],
     },
     {
@@ -126,11 +152,13 @@ export const STARTER_PROGRAM: SportProgram = {
       name: 'Abdos & gainage',
       short: 'Abdos',
       muscles: ['abdos', 'obliques', 'lombaires'],
+      restBetween: 60,
       exercises: [
-        { id: 'e16', name: 'Crunch', sets: 3, reps: '20' },
-        { id: 'e17', name: 'Gainage', sets: 3, reps: '45 s' },
-        { id: 'e18', name: 'Russian twist', sets: 3, reps: '20' },
-        { id: 'e19', name: 'Superman', sets: 3, reps: '15' },
+        ex('e16', 'crunch', 'D', 3, 20, 45),
+        ex('e17', 'gainage', 'C', 3, '60', 45),
+        ex('e18', 'russian-twist', 'C', 3, 20, 45),
+        ex('e29', 'releves-jambes', 'D', 3, 12, 60),
+        ex('e19', 'superman', 'D', 3, 15, 45),
       ],
     },
     {
@@ -138,10 +166,11 @@ export const STARTER_PROGRAM: SportProgram = {
       name: 'Course à pied',
       short: 'Course',
       muscles: ['quadriceps', 'ischios', 'mollets', 'fessiers'],
+      restBetween: 60,
       exercises: [
-        { id: 'e20', name: 'Échauffement', reps: '10 min' },
-        { id: 'e21', name: 'Footing', reps: '5 km' },
-        { id: 'e22', name: 'Étirements', reps: '10 min' },
+        { id: 'e20', name: 'Échauffement', reps: '10 min', secs: 600 },
+        { id: 'e21', name: 'Footing', reps: '5 km', secs: 1800 },
+        { id: 'e22', name: 'Étirements', reps: '10 min', secs: 600 },
       ],
     },
   ],
@@ -382,8 +411,15 @@ export function foodScore(day: DayLog, s: Settings): number {
 
 /* ---------- Programme sportif ---------- */
 export function sessionFor(program: SportProgram, date: DateKey): SessionPlan | null {
-  const id = program.week[weekday(date)];
+  // l'agenda (jour précis) passe avant la semaine type
+  const planned = program.dates?.[date];
+  const id = planned !== undefined ? planned : program.week[weekday(date)];
   return (id && program.sessions.find((x) => x.id === id)) || null;
+}
+
+/** Séance faite en entier (écran « Lancer la séance ») : tous les exercices cochés, durée réelle. */
+export function finishTraining(date: DateKey, session: SessionPlan, minutes: number) {
+  updateDay(date, (d) => ({ ...d, training: { sessionId: session.id, done: true, ex: session.exercises.map((x) => x.id), minutes } }));
 }
 
 export type TrainingState = 'done' | 'missed' | 'todo' | 'future' | 'rest';

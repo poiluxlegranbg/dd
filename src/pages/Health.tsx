@@ -1,23 +1,18 @@
 import { useState, type CSSProperties } from 'react';
-import { Candy, Check, Copy, Droplet, Drumstick, Dumbbell, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Candy, Droplet, Drumstick, Dumbbell, Footprints, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useApp } from '../app-context';
-import { MealForm, SavedMealForm, SessionForm, SleepForm, WorkoutForm, macroLine } from '../components/forms';
+import { MealForm, SavedMealForm, SleepForm, WorkoutForm, macroLine } from '../components/forms';
 import { Kpis, PageHead } from '../components/PageHead';
 import { Bars, Empty } from '../components/ui';
-import { Body } from '../components/Body';
-import { MacroSummary, SleepNight, SportWeek, WaterPour } from '../widgets/Widgets';
+import { GymTab } from './Gym';
+import { MacroSummary, SleepNight, WaterPour } from '../widgets/Widgets';
 import {
   addWater,
   getDay,
   getMealLibrary,
-  getProgram,
   getSettings,
-  isStarterProgram,
   macroTotals,
-  setProgram,
   sleepOf,
-  toggleExercise,
-  toggleTraining,
   trainingState,
   uid,
   updateDay,
@@ -25,7 +20,7 @@ import {
   waterTotal,
   weekSport,
 } from '../lib/data';
-import { addDays, DOW_LETTERS, DOW_SHORT, lastDays, minToTime, relativeDay, shortDate, startOfWeek, timeToMin, weekday } from '../lib/date';
+import { addDays, DOW_LETTERS, lastDays, minToTime, relativeDay, shortDate, startOfWeek, timeToMin, weekday } from '../lib/date';
 import { hours, int, liters, num, parseNum } from '../lib/format';
 import { INTENSITY, MEAL_LABEL, MEAL_TYPES, MUSCLE_LABEL, MUSCLES, SLEEP_Q3, sleepQ3 } from '../lib/labels';
 import type { Docs } from '../lib/store';
@@ -41,160 +36,13 @@ function series(docs: Docs, end: DateKey, n: number, pick: (d: DayLog) => number
 }
 
 /* ================= Sport ================= */
-const STATE_TEXT = { done: 'Séance faite', missed: 'Séance manquée', todo: 'Séance du jour', future: 'Séance à venir', rest: 'Jour de repos' };
-
-/** Séance du jour en détail : séries, répétitions et cases à cocher. */
-function SessionToday({ date }: { date: DateKey }) {
-  const { today, openSheet } = useApp();
-  const docs = useDocs();
-  const day = getDay(docs, date);
-  const tr = trainingState(docs, date, today);
-  const session = tr.session;
-  const checked = day.training?.sessionId === session?.id ? day.training?.ex || [] : [];
-  const future = date > today;
-  if (!session) {
-    return (
-      <div className="sp-day full st-rest">
-        <div className="sp-info">
-          <span className="eyebrow">{relativeDay(date, today)}</span>
-          <h3 className="sp-name">Jour de repos</h3>
-          <p className="muted">La récupération fait partie de l'entraînement. Une marche ou des étirements restent bienvenus.</p>
-          <button type="button" className="btn soft" onClick={() => openSheet((c) => <WorkoutForm date={date} onClose={c} />)}>
-            <Plus /> Activité libre
-          </button>
-        </div>
-        <Body muscles={[]} state="rest" view="both" size={200} />
-      </div>
-    );
-  }
-  return (
-    <div className={`sp-day full st-${tr.state}`}>
-      <div className="sp-info">
-        <span className="eyebrow">
-          {relativeDay(date, today)} · {STATE_TEXT[tr.state].toLowerCase()}
-        </span>
-        <h3 className="sp-name">{session.name}</h3>
-        {session.exercises.length ? (
-          <ul className="ex-check">
-            {session.exercises.map((x) => {
-              const on = tr.state === 'done' || checked.includes(x.id);
-              return (
-                <li key={x.id}>
-                  <label className={on ? 'on' : ''}>
-                    <input type="checkbox" checked={on} disabled={future} onChange={() => toggleExercise(date, session, x.id)} />
-                    <span className="ex-n">{x.name}</span>
-                    {x.sets || x.reps ? (
-                      <span className="ex-sr">
-                        {x.sets ? `${x.sets} ×` : ''} {x.reps || ''}
-                      </span>
-                    ) : null}
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="muted small">Ajoute des exercices à cette séance dans ton programme.</p>
-        )}
-        <div className="btn-row">
-          <button type="button" className={tr.state === 'done' ? 'btn done-btn on' : 'btn done-btn'} aria-pressed={tr.state === 'done'} disabled={future} onClick={() => toggleTraining(date, session.id)}>
-            <Check strokeWidth={3} /> {tr.state === 'done' ? 'Séance faite' : future ? 'À venir' : 'Marquer faite'}
-          </button>
-          <button type="button" className="btn ghost small" onClick={() => openSheet((c) => <SessionForm edit={session} onClose={c} />)}>
-            <Pencil /> Modifier
-          </button>
-        </div>
-      </div>
-      <Body muscles={session.muscles} state={tr.state} view="both" size={220} />
-    </div>
-  );
-}
-
-/** Semaine type : une séance (ou repos) par jour. */
-function WeekPlanner() {
-  const { openSheet } = useApp();
-  const docs = useDocs();
-  const program = getProgram(docs);
-  const setDay = (i: number, id: string | null) => setProgram({ ...program, week: program.week.map((w, j) => (j === i ? id : w)) });
-  return (
-    <ol className="planner">
-      {DOW_SHORT.map((d, i) => {
-        const s = program.sessions.find((x) => x.id === program.week[i]);
-        return (
-          <li key={d}>
-            <span className="pl-d">{d}</span>
-            <Body muscles={s?.muscles || []} state={s ? 'future' : 'rest'} view="front" size={54} label={s ? s.name : 'Repos'} />
-            <select
-              aria-label={`Séance du ${d.toLowerCase()}`}
-              value={program.week[i] || ''}
-              onChange={(e) => {
-                if (e.target.value === '+') openSheet((c) => <SessionForm assignDay={i} onClose={c} />);
-                else setDay(i, e.target.value || null);
-              }}
-            >
-              <option value="">Repos</option>
-              {program.sessions.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.short || x.name}
-                </option>
-              ))}
-              <option value="+">+ Nouvelle séance…</option>
-            </select>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function SessionLibrary() {
-  const { openSheet } = useApp();
-  const docs = useDocs();
-  const program = getProgram(docs);
-  const used = (id: string) =>
-    program.week
-      .map((w, i) => (w === id ? DOW_SHORT[i].toLowerCase() : ''))
-      .filter(Boolean)
-      .join(', ');
-  return (
-    <div className="sessions">
-      {program.sessions.map((s) => (
-        <article key={s.id} className="session-card">
-          <Body muscles={s.muscles} state="future" view="both" size={110} />
-          <div className="sc-info">
-            <h3>{s.name}</h3>
-            <p className="muted small">{used(s.id) ? `Le ${used(s.id)}` : 'Pas encore placée dans la semaine'}</p>
-            <p className="small">{s.exercises.map((x) => x.name).join(' · ') || 'Aucun exercice'}</p>
-            <div className="btn-row tight">
-              <button type="button" className="btn ghost small" onClick={() => openSheet((c) => <SessionForm edit={s} onClose={c} />)}>
-                <Pencil /> Modifier
-              </button>
-              <button
-                type="button"
-                className="icon-btn tiny"
-                aria-label={`Dupliquer ${s.name}`}
-                onClick={() => setProgram({ ...program, sessions: [...program.sessions, { ...s, id: uid(), name: `${s.name} (copie)`, exercises: s.exercises.map((x) => ({ ...x, id: uid() })) }] })}
-              >
-                <Copy />
-              </button>
-            </div>
-          </div>
-        </article>
-      ))}
-      <button type="button" className="session-add" onClick={() => openSheet((c) => <SessionForm onClose={c} />)}>
-        <Plus /> Nouvelle séance
-      </button>
-    </div>
-  );
-}
-
 export function SportPage() {
-  const { date, today, openSheet, confirm } = useApp();
+  const { date, today, openSheet } = useApp();
   const docs = useDocs();
   const s = getSettings(docs);
   const day = getDay(docs, date);
   const end = date > today ? today : date;
-  const starter = isStarterProgram(docs);
+  const [tab, setTab] = useState<'muscu' | 'libre'>('muscu');
 
   // assiduité : séances prévues passées (4 semaines) faites ou non
   const past = lastDays(end, 28).map((k) => trainingState(docs, k, today));
@@ -203,6 +51,7 @@ export function SportPage() {
   const weekDays = Array.from({ length: 7 }, (_, i) => trainingState(docs, addDays(startOfWeek(date), i), today));
   const weekPlanned = weekDays.filter((x) => x.session).length;
   const weekDone = weekDays.filter((x) => x.state === 'done').length;
+  const gymMinutes = Array.from({ length: 7 }, (_, i) => getDay(docs, addDays(startOfWeek(date), i)).training?.minutes || 0).reduce((a, b) => a + b, 0);
 
   // muscles travaillés sur 4 semaines
   const muscleCount = new Map<MuscleId, number>();
@@ -230,72 +79,61 @@ export function SportPage() {
 
   return (
     <div className="page" style={style('var(--c-sport)')}>
-      <PageHead id="sport" sub="Ton programme de la semaine, séance par séance." dated>
+      <PageHead id="sport" sub="Musculation : ton programme, tes séances guidées et ton agenda." dated>
         <button type="button" className="btn primary" onClick={() => openSheet((c) => <WorkoutForm date={date} onClose={c} />)}>
           <Plus /> Activité libre
         </button>
       </PageHead>
 
-      <Kpis
-        items={[
-          { label: 'Cette semaine', value: `${weekDone} / ${weekPlanned}`, note: 'séances faites' },
-          { label: 'Assiduité 4 semaines', value: planned.length ? `${Math.round((doneN / planned.length) * 100)} %` : '–', note: `${doneN} sur ${planned.length}` },
-          { label: 'Activité libre', value: `${int(wk.minutes)} min`, note: 'cette semaine' },
-          { label: 'Muscles travaillés', value: `${worked.length} / ${MUSCLES.length}`, note: 'sur 4 semaines' },
-        ]}
-      />
+      <div className="sport-tabs seg" role="tablist" aria-label="Sports">
+        <button type="button" role="tab" aria-selected={tab === 'muscu'} className={tab === 'muscu' ? 'on' : ''} onClick={() => setTab('muscu')}>
+          <Dumbbell aria-hidden="true" /> Musculation
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'libre'} className={tab === 'libre' ? 'on' : ''} onClick={() => setTab('libre')}>
+          <Footprints aria-hidden="true" /> Activités & poids
+        </button>
+      </div>
 
-      <section className="card">
-        <SessionToday date={date} />
-      </section>
-      <section className="card">
-        <h2 className="card-title">Ma semaine</h2>
-        <SportWeek date={date} />
-      </section>
-
-      <section className="card">
-        <div className="card-head">
-          <h2 className="card-title">Mon programme</h2>
-          {starter ? (
-            <button
-              type="button"
-              className="btn ghost small"
-              onClick={async () => {
-                if (await confirm({ title: 'Repartir de zéro ?', text: "Le programme d'exemple sera vidé : tu pourras créer tes propres séances.", ok: 'Vider le programme', danger: true }))
-                  setProgram({ sessions: [], week: [null, null, null, null, null, null, null] });
-              }}
-            >
-              <Trash2 /> Repartir de zéro
-            </button>
-          ) : null}
-        </div>
-        {starter ? <p className="note">Programme d'exemple : modifie les séances, change les jours ou repars de zéro.</p> : null}
-        <h3 className="sub-title">Semaine type</h3>
-        <WeekPlanner />
-        <h3 className="sub-title">Mes séances</h3>
-        <SessionLibrary />
-      </section>
-
+      {tab === 'muscu' ? (
+        <>
+          <Kpis
+            items={[
+              { label: 'Cette semaine', value: `${weekDone} / ${weekPlanned}`, note: 'séances faites' },
+              { label: 'Assiduité 4 semaines', value: planned.length ? `${Math.round((doneN / planned.length) * 100)} %` : '–', note: `${doneN} sur ${planned.length}` },
+              { label: 'Temps de muscu', value: `${int(gymMinutes)} min`, note: 'cette semaine' },
+              { label: 'Muscles travaillés', value: `${worked.length} / ${MUSCLES.length}`, note: 'sur 4 semaines' },
+            ]}
+          />
+          <GymTab date={date} />
+          <section className="card">
+            <h2 className="card-title">Muscles · 4 semaines</h2>
+            {worked.length ? (
+              <ul className="hbars">
+                {worked.map((m) => (
+                  <li key={m} style={style('var(--c-sport)')}>
+                    <span>{MUSCLE_LABEL[m]}</span>
+                    <span className="hbar">
+                      <span style={{ width: `${((muscleCount.get(m) || 0) / muscleTop) * 100}%` }} />
+                    </span>
+                    <b>{muscleCount.get(m)}×</b>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted small">Fais tes séances pour voir les muscles travaillés.</p>
+            )}
+            {worked.length && forgotten.length ? <p className="muted small">Pas travaillés : {forgotten.map((m) => MUSCLE_LABEL[m].toLowerCase()).join(', ')}.</p> : null}
+          </section>
+        </>
+      ) : (
+        <>
+          <Kpis
+            items={[
+              { label: 'Activité libre', value: `${int(wk.minutes)} min`, note: 'cette semaine' },
+              { label: 'Objectif', value: `${s.sportWeeklyGoal} min`, note: 'par semaine' },
+            ]}
+          />
       <div className="cols">
-        <section className="card">
-          <h2 className="card-title">Muscles · 4 semaines</h2>
-          {worked.length ? (
-            <ul className="hbars">
-              {worked.map((m) => (
-                <li key={m} style={style('var(--c-sport)')}>
-                  <span>{MUSCLE_LABEL[m]}</span>
-                  <span className="hbar">
-                    <span style={{ width: `${((muscleCount.get(m) || 0) / muscleTop) * 100}%` }} />
-                  </span>
-                  <b>{muscleCount.get(m)}×</b>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted small">Coche tes séances pour voir les muscles travaillés.</p>
-          )}
-          {worked.length && forgotten.length ? <p className="muted small">Pas travaillés : {forgotten.map((m) => MUSCLE_LABEL[m].toLowerCase()).join(', ')}.</p> : null}
-        </section>
         <section className="card wide">
           <h2 className="card-title">Activités libres · minutes par semaine</h2>
           <Bars data={weeks} color="var(--c-sport)" goal={s.sportWeeklyGoal} goalLabel={`${s.sportWeeklyGoal} min`} height={130} />
@@ -380,6 +218,8 @@ export function SportPage() {
           </form>
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 }

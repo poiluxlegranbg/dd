@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowDownRight, ArrowUpRight, Check, ChevronRight, CloudMoon, CloudRain, Coins, Equal, Flame, Lock, Plus, Rocket, Sparkles, Target, TrendingUp, Trophy, Undo2, X } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, ChevronRight, CloudMoon, CloudRain, Coins, Equal, Flame, Lock, Play, Plus, Rocket, Sparkles, Target, TrendingUp, Trophy, Undo2, X } from 'lucide-react';
 import { useApp } from '../app-context';
 import { Chip, Segmented } from '../components/ui';
 import { Body } from '../components/Body';
@@ -12,6 +12,7 @@ import { DayGlance, Ephemeride, JournalNote, WeekNotes } from '../components/Jou
 import { bumpGoal, Deadline, GoalRow } from '../components/GoalViz';
 import { NextTask, projectColor, ProjectRing, TaskBlocks } from '../components/ProjectViz';
 import { store } from '../lib/store';
+import { openRunner } from '../pages/Gym';
 import { FoodGauge, type GaugeKind } from '../components/FoodGauge';
 import { PiggyGauge } from '../components/MoneyViz';
 import { CapitalForm, GoalForm, HabitForm, MealForm, ProjectForm, TxForm, WorkoutForm } from '../components/forms';
@@ -356,15 +357,22 @@ export function SportDay({ date, size = 170 }: { date: string; size?: number }) 
           <p className="muted small">{next ? `Récupère bien. Prochaine séance : ${next.s!.short || next.s!.name}, ${dowShort(next.k).toLowerCase()}.` : 'Aucune séance prévue cette semaine.'}</p>
         )}
         {session ? (
-          <button
-            type="button"
-            className={tr.state === 'done' ? 'btn done-btn on' : 'btn done-btn'}
-            aria-pressed={tr.state === 'done'}
-            disabled={date > today}
-            onClick={() => toggleTraining(date, session.id)}
-          >
-            <Check strokeWidth={3} /> {tr.state === 'done' ? 'Séance faite' : date > today ? 'À venir' : 'Marquer faite'}
-          </button>
+          <div className="sp-btns">
+            {tr.state === 'todo' && session.exercises.length ? (
+              <button type="button" className="btn sp-launch" onClick={() => openRunner(openSheet, session, date)}>
+                <Play /> Lancer
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={tr.state === 'done' ? 'btn done-btn on' : 'btn done-btn'}
+              aria-pressed={tr.state === 'done'}
+              disabled={date > today}
+              onClick={() => toggleTraining(date, session.id)}
+            >
+              <Check strokeWidth={3} /> {tr.state === 'done' ? 'Séance faite' : date > today ? 'À venir' : 'Marquer faite'}
+            </button>
+          </div>
         ) : null}
         {day.workouts.length ? (
           <span className="muted small">+ {day.workouts.map((w) => `${w.type.toLowerCase()} ${w.minutes} min`).join(', ')}</span>

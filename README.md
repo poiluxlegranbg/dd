@@ -5,7 +5,7 @@ Application web (installable sur téléphone) pour suivre au même endroit :
 | Domaine | Ce qu'on y fait |
 | --- | --- |
 | **Habitudes** | habitudes personnalisées (jours de la semaine, 1 à 5 fois par jour), séries 🔥, suivi sur 4 semaines, archivage |
-| **Sport** | programme de la semaine (une séance ou repos par jour, dont une séance exemple full body), séances avec muscles ciblés et exercices (séries × répétitions), mannequin animé, séance faite / manquée, exercices à cocher, assiduité, muscles travaillés, activités libres, poids |
+| **Sport** | **Musculation** : atelier « Créer ma séance » (muscles touchés sur un grand mannequin, zones précises du muscle, matériel disponible, 44 exercices animés avec 8 niveaux de E à SSS), bibliothèque de séances, agenda (chaque semaine ou à des dates précises), séance du jour guidée par un mannequin animé avec chronomètre ; activités libres, assiduité, muscles travaillés, poids |
 | **Alimentation** | calories, protéines, glucides et lipides par rapport aux objectifs (jauges flamme, pilon, bonbon et bouteille d'huile qui se remplissent), repères par repas (petit-déj, midi, goûter, dîner), repas enregistrés (pré-écrits avec leurs apports) ajoutés en un geste, kcal estimées depuis les macros |
 | **Hydratation** | grande goutte qui se remplit, gourde (1 L) et verre (400 ml) en un geste, historique des prises, jours d'affilée |
 | **Sommeil** | frise de 20 h à 13 h avec les dates de la veille et du matin : on glisse la lune (coucher) et le soleil (lever), puis on confirme avec « Ajouter ma nuit » ; heures dormies, qualité mauvais / moyen / bon, régularité, dette de sommeil |
@@ -24,6 +24,21 @@ réordonner et d'en masquer.
 Le widget **Sport** a deux affichages : **Jour** (nom de la séance, exercices à faire et mannequin avec les
 muscles ciblés) et **Semaine** (un mannequin par jour : coloré, musclé et bras levés si la séance a été faite,
 mains sur les hanches si elle est à faire, maigre, gris et avachi si elle a été manquée, endormi les jours de repos).
+
+## La musculation
+
+- **Créer ma séance** : on touche les muscles à travailler sur un grand mannequin (pour les pecs, les épaules,
+  le dos, les bras, les abdos, les fessiers et les mollets, un schéma permet de viser une zone précise, ex. le haut
+  des pecs), on coche le matériel du jour (haltères, barre, barre de traction, kettlebell, banc, barres parallèles,
+  élastiques, lest). Les exercices proposés s'affichent, chacun réalisé par un mannequin animé.
+- Chaque exercice a **8 niveaux** : E, D, C, B, A, S, SS, SSS. Au poids du corps ce sont des variantes de plus en
+  plus dures (pompes contre un mur → pompe sur un bras) ; avec une charge, des paliers de poids (le rang suit le
+  poids choisi). Les niveaux qui demandent du matériel absent sont verrouillés.
+- Réglages : séries, répétitions (ou durée), repos entre les séries, poids ; puis repos entre les exercices,
+  ordre (glisser-déposer), nom, et planification chaque semaine et/ou à des dates précises.
+- **Lancer la séance du jour** : plein écran, le mannequin fait chaque série (une animation = une répétition)
+  puis se repose pendant la récupération ; chronomètre au centre, phrase verticale avec le rang de l'exercice,
+  bips, écran gardé allumé. À la fin : récapitulatif (durée, séries, répétitions, poids soulevé) et séance cochée.
 
 ## Le style
 
@@ -80,9 +95,10 @@ src/
   lib/          modèle de données, stockage + synchro, dates, formats, libellés, exemple
   components/   éléments d'interface (anneau, barres, courbe, goutte d'eau, frise du sommeil,
                 mannequin musculaire, jauges repas, tirelire, donut, carnet, parcours d'objectif,
-                anneau de projet, confettis, fond animé, feuilles, formulaires, roue du jour)
+                anneau de projet, confettis, athlète animé (musculation), atelier de séance, écran de séance,
+                fond animé, feuilles, formulaires, roue du jour)
   widgets/      les widgets de l'accueil
-  pages/        une page par domaine + réglages
+  pages/        une page par domaine + réglages (Gym.tsx : la musculation)
   App.tsx       navigation (barre latérale sur ordinateur, onglets + bouton « + » sur mobile)
 public/         manifeste PWA, service worker, icônes
 ```

@@ -96,11 +96,23 @@ export type MuscleId =
   | 'ischios'
   | 'mollets';
 
+/** Niveau d'une variante d'exercice, du plus facile (E) au plus dur (SSS). */
+export type Rank = 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS';
+
+/** Matériel de musculation disponible. */
+export type EquipmentId = 'body' | 'dumbbell' | 'barbell' | 'kettlebell' | 'pullup' | 'bench' | 'dip' | 'band' | 'vest';
+
 export interface Exercise {
   id: string;
   name: string;
   sets?: number;
-  reps?: string; // '8-10', '30 s', '5 km'…
+  reps?: string; // texte affiché : '8-10', '30 s', '5 km'…
+  ref?: string; // mouvement du catalogue de musculation
+  rank?: Rank; // variante choisie
+  nreps?: number; // répétitions par série
+  secs?: number; // durée d'une série (exercices tenus, en secondes)
+  rest?: number; // repos entre les séries (s)
+  weight?: number; // charge (kg)
 }
 
 /** Une séance type du programme. */
@@ -110,11 +122,14 @@ export interface SessionPlan {
   short?: string; // nom court pour la vue semaine
   muscles: MuscleId[];
   exercises: Exercise[];
+  restBetween?: number; // repos entre deux exercices (s)
 }
 
 export interface SportProgram {
   sessions: SessionPlan[];
   week: (string | null)[]; // 7 jours (lundi → dimanche) : id de séance ou null = repos
+  dates?: Record<DateKey, string>; // agenda : séance prévue un jour précis ('' = repos ce jour-là)
+  equipment?: EquipmentId[]; // matériel coché la dernière fois
 }
 
 export interface Workout {
@@ -145,7 +160,7 @@ export interface DayLog {
   fruitVeg: number;
   workouts: Workout[];
   sleep?: SleepLog; // la nuit qui se termine le matin de ce jour
-  training?: { sessionId: string; done: boolean; ex?: string[] }; // séance du programme (faite ?) et exercices cochés
+  training?: { sessionId: string; done: boolean; ex?: string[]; minutes?: number }; // séance du programme (faite ?), exercices cochés, durée réelle
   mood?: number; // ancien suivi de l'humeur (1 à 5), conservé mais plus affiché
   journal?: string;
   weight?: number; // kg
