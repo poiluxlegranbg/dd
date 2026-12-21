@@ -3,7 +3,7 @@
 // cinématique directe pour le tronc, cinématique inverse à deux segments pour garder
 // les mains et les pieds posés (sol, barre, banc). Le dessin est créé une fois par React,
 // puis seules les coordonnées sont mises à jour (une boucle d'animation partagée, en pause hors écran).
-import { useId, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { MuscleId } from '../lib/types';
 
 type P = [number, number];
@@ -66,6 +66,7 @@ interface Def {
   cycle?: number;
   vest?: boolean;
   band?: boolean;
+  behind?: boolean; // matériel central dessiné derrière le corps (barre sur le dos)
   pose: (t: number, p: number) => Pose;
 }
 
@@ -213,6 +214,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
   squat: (o) => ({
     scene: o.has('chair') ? [{ k: 'chair', x: 33, y: 76 }] : undefined,
     props: o.has('goblet') ? { C: 'dbside' } : o.has('barbell') ? { C: 'plate' } : undefined,
+    behind: o.has('barbell'),
     timing: o.has('jump') ? 'loop' : 'pp',
     pose: (t, p) => {
       let d = t;
@@ -240,7 +242,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
         armN = reach(sh, hand, [0.2, 1]);
         props = { C: { at: add(hand, [1.5, -1]), a: 90 } };
       } else if (o.has('barbell')) {
-        const bar = pol(neck, lean + 180 - 60, 3.2);
+        const bar = pol(mix(neck, hip, 0.1), lean + 180, 4.6);
         armN = reach(sh, add(bar, [2, 1]), [-0.6, 1]);
         props = { C: { at: bar } };
       } else {
@@ -1082,25 +1084,57 @@ function phaseT(def: Def, p: number): number {
   }
 }
 
-/* ---------- Muscles dessinés sur le corps ---------- */
-// segment, position le long (0 → 1), côté (+1 devant, -1 derrière), demi-longueur, demi-largeur
-type Seg = 'thigh' | 'shin' | 'upper' | 'fore' | 'torso';
-const BELLIES: { m: MuscleId; seg: Seg; at: number; side: number; rx: number; ry: number; both?: boolean }[] = [
-  { m: 'quadriceps', seg: 'thigh', at: 0.5, side: 1, rx: 8.2, ry: 3.2, both: true },
-  { m: 'ischios', seg: 'thigh', at: 0.52, side: -1, rx: 7.6, ry: 2.7, both: true },
-  { m: 'mollets', seg: 'shin', at: 0.32, side: -1, rx: 5.6, ry: 2.6, both: true },
-  { m: 'biceps', seg: 'upper', at: 0.55, side: 1, rx: 4.8, ry: 2.1, both: true },
-  { m: 'triceps', seg: 'upper', at: 0.5, side: -1, rx: 5.2, ry: 2.1, both: true },
-  { m: 'avant-bras', seg: 'fore', at: 0.34, side: 0.4, rx: 4.6, ry: 2.1, both: true },
-  { m: 'pecs', seg: 'torso', at: 0.76, side: 1, rx: 4.6, ry: 3.3 },
-  { m: 'abdos', seg: 'torso', at: 0.4, side: 1, rx: 6.6, ry: 2.6 },
-  { m: 'obliques', seg: 'torso', at: 0.42, side: 0.1, rx: 5.4, ry: 2.4 },
-  { m: 'dos', seg: 'torso', at: 0.68, side: -1, rx: 6.4, ry: 3 },
-  { m: 'lombaires', seg: 'torso', at: 0.3, side: -1, rx: 4.6, ry: 2.4 },
-  { m: 'trapezes', seg: 'torso', at: 0.95, side: -0.8, rx: 3.6, ry: 2.4 },
-  { m: 'fessiers', seg: 'torso', at: 0.02, side: -1.15, rx: 4.6, ry: 4 },
-];
-const WIDTH: Record<Seg, number> = { thigh: 8.6, shin: 6.6, upper: 6.2, fore: 5.2, torso: 12.5 };
+/* ---------- Le corps : formes dessinées dans le repère de chaque segment ----------
+   Repère d'un membre : origine à l'articulation du haut, +y le long du segment, +x côté « devant ».
+   Repère du buste : origine aux hanches, -y vers le cou, +x côté ventre. Repère de la tête : +x vers le visage. */
+const SH_ = {
+  upper: 'M-3.4,-0.6 C-3.9,4 -3.2,10 -2.4,14.6 L2.4,14.6 C3.1,10 3.9,4 3.5,-0.6 C2.2,-3.2 -2.1,-3.2 -3.4,-0.6 Z',
+  biceps: 'M0.5,2.8 C3.4,3.4 4.3,8.6 3,12.4 C2.3,13.7 0.8,13.3 0.5,11.7 C0.1,8.6 0,5.4 0.5,2.8 Z',
+  triceps: 'M-0.4,1.6 C-3.7,2.4 -4.2,8.8 -2.9,13 C-2.1,13.9 -0.6,13.1 -0.4,11.4 C-0.1,8 -0.1,4.6 -0.4,1.6 Z',
+  delt: 'M-3.9,0.8 C-4.5,-3.1 -1.6,-4.8 1,-4.4 C3.6,-4 4.6,-1.3 4,1.5 C3.3,4.5 1.6,6.8 0,7.4 C-1.9,6.6 -3.5,4.1 -3.9,0.8 Z',
+  fore: 'M-2.8,-0.6 C-3.2,4 -2.4,9 -1.7,12.6 L1.7,12.6 C2.2,9 3.2,4 2.8,-0.6 C1.5,-2.3 -1.5,-2.3 -2.8,-0.6 Z',
+  foreM: 'M0.2,0.8 C2.7,1.6 3.1,5.2 1.9,7.9 C1.2,8.7 0.3,7.7 0.2,6.4 C0,4.6 0,2.6 0.2,0.8 Z',
+  thigh: 'M-4.7,-2.8 C-5.3,5 -4.5,13 -3.3,20.2 L3.2,20.2 C4,13 4.7,5 4.4,-2.8 Z',
+  quad: 'M0.4,1 C4.1,1.8 4.9,9 3.9,15.6 C3.3,18.4 1.4,18.7 0.8,16.8 C0,12 -0.2,5.6 0.4,1 Z',
+  ham: 'M-0.4,2 C-4.1,3 -4.7,10 -3.7,15.8 C-3.1,18.1 -1.2,18.3 -0.8,16.4 C-0.2,12 -0.1,6.4 -0.4,2 Z',
+  shorts: 'M-5.1,-3 C-5.5,1 -5.3,4.6 -4.9,7.8 L4.7,7.8 C5,4.6 5.1,1 4.7,-3 Z',
+  shin: 'M-3.2,-0.8 C-3.7,6 -2.9,13 -2,19.2 L2,19.2 C2.6,13 3.4,6 3.1,-0.8 Z',
+  calf: 'M-0.6,1.2 C-4.3,2.5 -4.5,8.2 -2.5,11.9 C-1.7,12.9 -0.6,12.1 -0.5,10.6 C-0.3,7.6 -0.4,4.3 -0.6,1.2 Z',
+  shoe: 'M2.6,-2.5 C3.5,0 3.5,3 2.2,5.5 C1.4,7.2 0,8 -1.3,7.8 L-2.5,7.6 L-2.5,-2.7 C-1,-3.8 1.5,-3.6 2.6,-2.5 Z',
+  sole: 'M-2.5,-2.7 L-2.5,7.7 L-3.6,7.5 L-3.6,-2.6 Z',
+  torso: 'M-2.4,-27.6 C-4.9,-26.4 -6.5,-23 -6.1,-19 C-5.7,-15.4 -3.9,-13 -3.7,-10.6 C-3.5,-7 -6.3,-3.2 -5.9,1 C-5.5,4.3 -2.4,5.3 0.2,4.7 C2.7,4.1 4.7,2 4.9,-1.2 C5.1,-5 4.5,-8.4 4.9,-12.2 C5.3,-14.6 6.7,-16.6 6.7,-19.8 C6.7,-23.4 4.5,-26.6 2.4,-27.6 Z',
+  neck: 'M-2.3,-25 C-2.5,-28 -2.1,-30.4 -1.7,-32 L2.1,-32 C2.4,-30.4 2.6,-28 2.5,-25 Z',
+  pec: 'M1.1,-24.6 C4.1,-24.6 6.7,-22.1 6.5,-19 C6.3,-17.2 4.7,-16.1 2.6,-16.3 C1.2,-16.5 0.6,-18.6 0.6,-20.6 C0.6,-22.4 0.6,-23.7 1.1,-24.6 Z',
+  abs: 'M2.1,-15.2 h2.6 a1.1,1.1 0 0 1 1.1,1.1 v1.4 a1.1,1.1 0 0 1 -1.1,1.1 h-2.6 Z M2.1,-11.1 h2.4 a1.1,1.1 0 0 1 1.1,1.1 v1.4 a1.1,1.1 0 0 1 -1.1,1.1 h-2.4 Z M2.1,-7 h2.4 a1.1,1.1 0 0 1 1.1,1.1 v1.5 a1.1,1.1 0 0 1 -1.1,1.1 h-2.4 Z',
+  obl: 'M-0.6,-14.2 C1.4,-13.1 2,-9 1.6,-4.6 C0.6,-3.8 -0.6,-4.6 -0.8,-6 C-1.2,-9 -1.2,-12 -0.6,-14.2 Z',
+  lat: 'M-1.2,-24.2 C-4.7,-23.1 -6.1,-19.6 -5.5,-16.4 C-4.9,-13.6 -3.3,-12.2 -1.6,-12.6 C-0.6,-15 -0.4,-20 -1.2,-24.2 Z',
+  low: 'M-1.8,-11.2 C-3.7,-10.1 -3.9,-6.6 -3.3,-4.6 C-2.5,-3.8 -1.4,-4.4 -1.2,-5.6 C-1,-7.4 -1.2,-9.5 -1.8,-11.2 Z',
+  trap: 'M-1.6,-27.4 C-3.7,-26.8 -5.3,-25.5 -5.8,-23.6 C-4.1,-23.8 -2.2,-24.7 -0.7,-25.8 Z',
+  glute: 'M-1,-2.6 C-4.3,-3.4 -6.5,-0.7 -6.1,2 C-5.7,4.5 -3,5.1 -1,4.1 C0,2.6 0,-0.6 -1,-2.6 Z',
+  hips: 'M-6.1,-4.6 C-6.7,-1 -6.5,3 -5.5,5.6 L4.9,5.6 C5.5,3 5.5,-1 5.1,-4.6 C2,-5.6 -3,-5.6 -6.1,-4.6 Z',
+  belt: 'M-6,-4.4 C-2,-5.3 2,-5.3 5,-4.4',
+  vest: 'M-6.6,-24.4 C-6.9,-19 -6.4,-13 -5.2,-8.6 L5.4,-8.6 C6.6,-13 7.2,-19 6.7,-24 C4,-26.6 -3.6,-26.8 -6.6,-24.4 Z',
+  head: 'M-5.6,-0.4 C-6,-4.7 -3.2,-7.1 0.2,-6.9 C3.6,-6.7 5.6,-4.5 5.7,-1.5 L6.5,0.3 L5.7,0.9 C5.7,2.6 5.1,4.3 3.7,5.1 C2.2,5.7 0.4,5.5 -1,4.9 C-3.8,4.1 -5.4,2.4 -5.6,-0.4 Z',
+  hair: 'M-5.9,0.9 C-6.7,-4.4 -3.4,-7.7 0.4,-7.4 C3.5,-7.2 5.5,-5.5 5.9,-3 C3.9,-4.1 1.6,-4.3 -0.4,-3.7 C-2.4,-3.1 -3.7,-1 -3.9,1.7 C-4.7,1.7 -5.5,1.5 -5.9,0.9 Z',
+  band: 'M-5.9,-2.5 C-2,-4.6 3,-4.7 5.9,-3.3 L5.8,-1.6 C3,-2.9 -2,-2.7 -5.8,-0.7 Z',
+  knot: 'M-5.6,-1.8 C-7,-2.4 -8.4,-1.6 -8.8,-0.2 C-7.6,-0.6 -6.6,-0.4 -5.6,0 Z',
+};
+// vue de face : muscles centrés sur les membres
+const FR_ = {
+  biceps: 'M-1.9,3.4 C-2.9,6.4 -2.4,10.4 -0.8,12.6 C0.7,13 2.1,11 2.3,8.2 C2.5,5.8 1.5,3.6 0,3.2 C-0.8,3.1 -1.5,3.2 -1.9,3.4 Z',
+  quad: 'M-3.4,3 C-4,8 -3.4,14 -1.4,18 C-0.2,18.8 1.4,18.2 2.1,16.4 C2.9,11.8 2.8,6.4 2.2,2.8 C0.6,1.6 -2.2,1.6 -3.4,3 Z',
+  calf: 'M-2.8,1.6 C-3.9,4 -3.6,7.6 -2.4,10.2 C-1.8,7.6 -1.8,4 -2.8,1.6 Z M2.4,2.2 C3.3,4.6 3.1,7.6 2.1,9.6 C1.6,7 1.6,4.6 2.4,2.2 Z',
+  foreM: 'M-2.2,0.4 C-2.6,3 -2,6 -0.7,7.8 C0.4,6.2 1.1,3.2 1,0.4 C0,-0.4 -1.4,-0.4 -2.2,0.4 Z',
+  torso: 'M-2.3,-29 C-4.6,-27.8 -7.4,-26.8 -9.2,-26 C-11.4,-25.2 -11.8,-23 -10.9,-20.6 C-9.7,-17.6 -8.7,-14.6 -8.2,-12.2 C-7.4,-8 -6.6,-3.8 -6.7,-0.2 C-6.8,1.9 -7.4,3.7 -7.6,5.8 L0,5.8 L0,-29 Z',
+  pec: 'M-0.5,-24.8 C-3.1,-25.8 -6.7,-25.8 -8.8,-24.2 C-9.6,-22 -8.9,-19.6 -7.1,-18.2 C-4.9,-17.2 -2.1,-17.4 -0.5,-18.4 Z',
+  abs: 'M-3.9,-16.6 h3.2 v3.3 h-3.2 Z M-3.9,-12.8 h3.2 v3.3 h-3.2 Z M-3.9,-9 h3.2 v3.3 h-3.2 Z',
+  obl: 'M-4.7,-15.6 C-6.5,-14.4 -7.4,-10.8 -7.1,-7.2 C-6.8,-4.2 -6,-1.8 -4.4,-0.4 C-4.2,-5.4 -4.3,-10.8 -4.7,-15.6 Z',
+  trap: 'M-2.6,-28.6 C-4.7,-27.8 -6.7,-27 -8.3,-26.4 C-6.5,-25.7 -4.4,-25.8 -2.9,-26.6 Z',
+  hips: 'M0,-0.6 L-7.1,-0.6 C-7.6,1.4 -7.9,3.4 -8,5.4 C-5,6.4 -2.4,6.6 0,6.2 Z',
+  head: 'M0,-6.6 C3.2,-6.6 4.9,-4.1 4.8,-0.8 C4.7,2.4 2.9,4.6 0,4.7 C-2.9,4.6 -4.7,2.4 -4.8,-0.8 C-4.9,-4.1 -3.2,-6.6 0,-6.6 Z',
+  hair: 'M-4.9,-0.4 C-5.3,-4.5 -3.2,-7.3 0,-7.3 C3.2,-7.3 5.3,-4.5 4.9,-0.4 C4.2,-2.4 2.4,-3.9 0,-3.8 C-2.4,-3.9 -4.2,-2.4 -4.9,-0.4 Z',
+  band: 'M-4.8,-2.2 C-2.2,-3.6 2.2,-3.6 4.8,-2.2 L4.9,-0.8 C2.2,-2.2 -2.2,-2.2 -4.9,-0.8 Z',
+};
 
 type Refs = Record<string, SVGElement | null>;
 
@@ -1111,80 +1145,27 @@ function setLine(el: SVGElement | null, a: P, b: P) {
   el.setAttribute('x2', b[0].toFixed(2));
   el.setAttribute('y2', b[1].toFixed(2));
 }
-function setTf(el: SVGElement | null, at: P, a = 0) {
-  el?.setAttribute('transform', `translate(${at[0].toFixed(2)} ${at[1].toFixed(2)}) rotate(${a.toFixed(1)})`);
+function setTf(el: SVGElement | null | undefined, at: P, a = 0, sy = 1) {
+  el?.setAttribute('transform', `translate(${at[0].toFixed(2)} ${at[1].toFixed(2)}) rotate(${a.toFixed(1)})${sy !== 1 ? ` scale(1 ${sy.toFixed(3)})` : ''}`);
 }
+/** Place un segment de a vers c (son repère local : +y le long du segment). */
+const place = (el: SVGElement | null | undefined, a: P, c: P) => setTf(el, a, angOf(a, c) - 90);
 
-/** Applique une pose aux éléments du dessin. */
-function paint(r: Refs, pose: Pose, front: boolean) {
-  const torsoTop = front ? pose.neck : pose.neck;
-  setLine(r.torso, pose.hip, torsoTop);
-  setLine(r.girdle, pose.sF, pose.sN);
-  setLine(r.shorts, pose.hip, mix(pose.hip, pose.neck, 0.14));
-  setLine(r.vest, mix(pose.hip, pose.neck, 0.42), mix(pose.hip, pose.neck, 0.96));
-  setLine(r.neckl, pose.neck, mix(pose.neck, pose.head, 0.5));
-  if (r.head) {
-    r.head.setAttribute('cx', pose.head[0].toFixed(2));
-    r.head.setAttribute('cy', pose.head[1].toFixed(2));
-  }
+/** Applique une pose au dessin. */
+function paint(r: Refs, pose: Pose) {
   const tdir = angOf(pose.hip, pose.neck);
-  // l'œil regarde vers l'avant du buste (de profil) ou vers nous (de face)
-  if (r.eye) {
-    const e = front ? add(pose.head, [0, 0.6]) : pol(pose.head, tdir + 90 - 22, 3.1);
-    r.eye.setAttribute('cx', e[0].toFixed(2));
-    r.eye.setAttribute('cy', e[1].toFixed(2));
-  }
-  setTf(r.band_h, pose.head, tdir + 90);
+  const tlen = Math.hypot(pose.neck[0] - pose.hip[0], pose.neck[1] - pose.hip[1]);
+  setTf(r.torso, pose.hip, tdir + 90, tlen / L.T);
+  setTf(r.head, pose.head, angOf(pose.neck, pose.head) + 90);
   for (const s of ['N', 'F'] as const) {
     const leg = s === 'N' ? pose.legN : pose.legF;
-    const hip = s === 'N' ? pose.hipN : pose.hipF;
     const arm = s === 'N' ? pose.armN : pose.armF;
-    const sh = s === 'N' ? pose.sN : pose.sF;
-    setLine(r['thigh' + s], hip, leg.k);
-    setLine(r['short' + s], hip, mix(hip, leg.k, 0.36));
-    setLine(r['shin' + s], leg.k, leg.a);
-    setLine(r['foot' + s], leg.a, leg.t);
-    setLine(r['upper' + s], sh, arm[0]);
-    setLine(r['fore' + s], arm[0], arm[1]);
-    if (r['delt' + s]) {
-      r['delt' + s]!.setAttribute('cx', sh[0].toFixed(2));
-      r['delt' + s]!.setAttribute('cy', sh[1].toFixed(2));
-    }
-    if (r['hand' + s]) {
-      r['hand' + s]!.setAttribute('cx', arm[1][0].toFixed(2));
-      r['hand' + s]!.setAttribute('cy', arm[1][1].toFixed(2));
-    }
+    place(r['thigh' + s], s === 'N' ? pose.hipN : pose.hipF, leg.k);
+    place(r['shin' + s], leg.k, leg.a);
+    place(r['foot' + s], leg.a, leg.t);
+    place(r['upper' + s], s === 'N' ? pose.sN : pose.sF, arm[0]);
+    place(r['fore' + s], arm[0], arm[1]);
   }
-  // muscles : un ovale posé sur son segment
-  BELLIES.forEach((b, i) => {
-    for (const s of b.both ? (['N', 'F'] as const) : (['N'] as const)) {
-      const el = r[`m${i}${s}`];
-      if (!el) continue;
-      let a: P;
-      let c: P;
-      if (b.seg === 'torso') {
-        a = pose.hip;
-        c = pose.neck;
-      } else if (b.seg === 'thigh' || b.seg === 'shin') {
-        const leg = s === 'N' ? pose.legN : pose.legF;
-        a = b.seg === 'thigh' ? (s === 'N' ? pose.hipN : pose.hipF) : leg.k;
-        c = b.seg === 'thigh' ? leg.k : leg.a;
-      } else {
-        const arm = s === 'N' ? pose.armN : pose.armF;
-        a = b.seg === 'upper' ? (s === 'N' ? pose.sN : pose.sF) : arm[0];
-        c = b.seg === 'upper' ? arm[0] : arm[1];
-      }
-      const ang = angOf(a, c);
-      const d: P = [Math.cos(ang * R), Math.sin(ang * R)];
-      // côté « devant » : à gauche du segment pour les membres (qui descendent), à droite pour le buste (qui monte)
-      const nrm: P = b.seg === 'torso' ? [-d[1], d[0]] : [d[1], -d[0]];
-      const sideK = front ? 0 : b.side;
-      const off = (WIDTH[b.seg] / 2) * 0.42 * sideK;
-      const mid = mix(a, c, b.at);
-      setTf(el, [mid[0] + nrm[0] * off, mid[1] + nrm[1] * off], ang);
-    }
-  });
-  // matériel
   for (const k of ['N', 'F', 'C'] as const) {
     const p = pose.props?.[k];
     if (p && r['prop' + k]) setTf(r['prop' + k], p.at, p.a || 0);
@@ -1192,8 +1173,8 @@ function paint(r: Refs, pose: Pose, front: boolean) {
   if (pose.band && r.bandl) setLine(r.bandl, pose.band[0], pose.band[1]);
   if (r.shadow) {
     const x = (pose.legN.a[0] + pose.legF.a[0] + pose.hip[0] * 2) / 4;
-    r.shadow.setAttribute('cx', x.toFixed(1));
     const air = pose.air || 0;
+    r.shadow.setAttribute('cx', x.toFixed(1));
     r.shadow.setAttribute('rx', (17 - air * 0.6).toFixed(1));
     r.shadow.setAttribute('opacity', (0.5 - air * 0.02).toFixed(2));
   }
@@ -1385,22 +1366,26 @@ export function Athlete({
   const start = useRef(t0 ?? (typeof performance !== 'undefined' ? performance.now() : 0));
   if (t0 !== undefined) start.current = t0;
   const cycle = def.cycle || Math.max(1, tempo);
-  const set = (k: string) => (el: SVGElement | null) => {
-    refs.current[k] = el;
-  };
+  const set = useMemo(() => {
+    const cache: Record<string, (el: SVGElement | null) => void> = {};
+    return (k: string) =>
+      (cache[k] ||= (el: SVGElement | null) => {
+        refs.current[k] = el;
+      });
+  }, []);
 
   useLayoutEffect(() => {
     const draw = (now: number) => {
       const p = (((now - start.current) / 1000 / cycle) % 1 + 1) % 1;
-      paint(refs.current, def.pose(phaseT(def, p), p), front);
+      paint(refs.current, def.pose(phaseT(def, p), p));
     };
     if (phase !== undefined) {
-      paint(refs.current, def.pose(phaseT(def, phase), phase), front);
+      paint(refs.current, def.pose(phaseT(def, phase), phase));
       return;
     }
     // image fixe : position la plus parlante du mouvement
     if (reduced()) {
-      paint(refs.current, def.pose(def.timing === 'loop' ? 0.25 : 1, 0.25), front);
+      paint(refs.current, def.pose(def.timing === 'loop' ? 0.25 : 1, 0.25));
       return;
     }
     draw(performance.now());
@@ -1434,96 +1419,204 @@ export function Athlete({
       off();
       io?.disconnect();
     };
-  }, [def, front, cycle, paused, phase]);
+  }, [def, cycle, paused, phase]);
 
-  const on = (m: MuscleId) => muscles.includes(m);
-  const vb = `-4 ${top} 128 ${vh}`;
+  const lim = `url(#${id}-lim)`;
+  const hot = `url(#${id}-on)`;
+  // un muscle : coloré s'il est ciblé
+  const M = (m: MuscleId, d: string, extra = '') => {
+    const on = muscles.includes(m);
+    return <path d={d} className={`a-m${on ? ' on' : ''}${extra}`} style={on ? { fill: hot } : undefined} />;
+  };
+  const F = front ? FR_ : null;
+
+  const Leg = (s: 'N' | 'F') => (
+    <g key={'leg' + s}>
+      <g ref={set('thigh' + s)}>
+        <g transform="scale(1.16 1)">
+        <path d={SH_.thigh} className="a-skin" style={{ fill: lim }} />
+        {F ? M('quadriceps', F.quad) : (
+          <>
+            {M('quadriceps', SH_.quad)}
+            {M('ischios', SH_.ham)}
+          </>
+        )}
+        <path d={SH_.shorts} className="a-shorts" style={{ fill: `url(#${id}-sh)` }} />
+        <path d={F ? 'M-4.6,-2 C-4.9,1.6 -4.8,4.8 -4.5,7.4' : 'M4.2,-2.4 C4.5,1.6 4.5,4.8 4.2,7.4'} className="a-stripe" />
+        </g>
+      </g>
+      <g ref={set('shin' + s)}>
+        <g transform="scale(1.14 1)">
+        <path d={SH_.shin} className="a-skin" style={{ fill: lim }} />
+        <circle r={3.2} className="a-skin a-knee" style={{ fill: lim }} />
+        {F ? M('mollets', F.calf) : M('mollets', SH_.calf)}
+        {F ? (
+          <>
+            <path d="M-2.8,17.8 L2.7,17.8 C3.9,19.1 4.4,20.6 4.3,22.2 L-4.1,22.2 C-4.6,20.6 -4,19.1 -2.8,17.8 Z" className="a-shoe" />
+            <path d="M-4.2,21.8 L4.4,21.8 L4.3,23.6 L-4.1,23.6 Z" className="a-sole" />
+            <path d="M-1.6,19.4 L1.6,19.4" className="a-lace" />
+          </>
+        ) : null}
+        </g>
+      </g>
+      {F ? (
+        <g ref={set('foot' + s)} />
+      ) : (
+        <g ref={set('foot' + s)}>
+          <path d={SH_.sole} className="a-sole" />
+          <path d={SH_.shoe} className="a-shoe" />
+          <path d="M0.4,0.2 L2.3,3.4" className="a-lace" />
+        </g>
+      )}
+    </g>
+  );
+  const Arm = (s: 'N' | 'F') => (
+    <g key={'arm' + s}>
+      <g ref={set('upper' + s)}>
+        <g transform="scale(1.2 1)">
+        <path d={SH_.upper} className="a-skin" style={{ fill: lim }} />
+        {F ? M('biceps', F.biceps) : (
+          <>
+            {M('biceps', SH_.biceps)}
+            {M('triceps', SH_.triceps)}
+          </>
+        )}
+        {M('epaules', SH_.delt, ' a-delt')}
+        </g>
+      </g>
+      <g ref={set('fore' + s)}>
+        <g transform="scale(1.15 1)">
+        <circle r={2.7} className="a-skin" style={{ fill: lim }} />
+        <path d={SH_.fore} className="a-skin" style={{ fill: lim }} />
+        {M('avant-bras', F ? F.foreM : SH_.foreM)}
+        <ellipse cy={13.6} rx={2.3} ry={2.7} className="a-skin a-hand" style={{ fill: lim }} />
+        </g>
+      </g>
+    </g>
+  );
+  const Torso = () =>
+    F ? (
+      <g ref={set('torso')}>
+        <path d="M-2.3,-25 C-2.5,-28 -2.1,-30.4 -1.7,-32 L1.7,-32 C2.1,-30.4 2.5,-28 2.3,-25 Z" className="a-skin" style={{ fill: lim }} />
+        {[1, -1].map((k) => (
+          <g key={k} transform={`scale(${k} 1)`}>
+            <path d={F.torso} className="a-skin" style={{ fill: `url(#${id}-tor)` }} />
+            {M('trapezes', F.trap)}
+            {M('pecs', F.pec)}
+            {M('obliques', F.obl)}
+            {M('abdos', F.abs)}
+            <path d={F.hips} className="a-shorts" style={{ fill: `url(#${id}-sh)` }} />
+          </g>
+        ))}
+        <path d="M0,-24.6 V-18.6" className="a-line" />
+        <path d="M-6.6,-0.2 H6.6" className="a-belt" />
+        {def.vest ? <path d={SH_.vest} className="a-vest" transform="scale(1.3 1)" /> : null}
+      </g>
+    ) : (
+      <g ref={set('torso')}>
+        <g transform="scale(1.12 1)">
+        <path d={SH_.neck} className="a-skin" style={{ fill: lim }} />
+        <path d={SH_.torso} className="a-skin" style={{ fill: `url(#${id}-tor)` }} />
+        {M('trapezes', SH_.trap)}
+        {M('dos', SH_.lat)}
+        {M('lombaires', SH_.low)}
+        {M('pecs', SH_.pec)}
+        {M('obliques', SH_.obl)}
+        {M('abdos', SH_.abs)}
+        <path d={SH_.hips} className="a-shorts" style={{ fill: `url(#${id}-sh)` }} />
+        <path d={SH_.belt} className="a-belt" />
+        {M('fessiers', SH_.glute, ' a-glute')}
+        {def.vest ? <path d={SH_.vest} className="a-vest" /> : null}
+        </g>
+      </g>
+    );
+  const Head = () =>
+    F ? (
+      <g ref={set('head')}>
+        <ellipse cx={-4.9} cy={-0.4} rx={0.9} ry={1.5} className="a-skin" style={{ fill: lim }} />
+        <ellipse cx={4.9} cy={-0.4} rx={0.9} ry={1.5} className="a-skin" style={{ fill: lim }} />
+        <path d={F.head} className="a-skin" style={{ fill: `url(#${id}-head)` }} />
+        <path d={F.hair} className="a-hair" />
+        <path d={F.band} className="a-band" />
+        <circle cx={-1.7} cy={0.2} r={0.62} className="a-dot" />
+        <circle cx={1.7} cy={0.2} r={0.62} className="a-dot" />
+        <path d="M-1,2.4 Q0,3.1 1,2.4" className="a-face" />
+      </g>
+    ) : (
+      <g ref={set('head')}>
+        <path d={SH_.head} className="a-skin" style={{ fill: `url(#${id}-head)` }} />
+        <path d={SH_.hair} className="a-hair" />
+        <ellipse cx={-1.4} cy={0.6} rx={1.1} ry={1.6} className="a-skin a-ear" style={{ fill: lim }} />
+        <path d={SH_.knot} className="a-band" />
+        <path d={SH_.band} className="a-band" />
+        <circle cx={3.5} cy={-0.9} r={0.68} className="a-dot" />
+        <path d="M3.5,2.7 Q4.4,3.1 5,2.6" className="a-face" />
+      </g>
+    );
+
   return (
     <svg
       ref={root}
       className={`ath${front ? ' front' : ''} ${className}`}
-      viewBox={vb}
+      viewBox={`-4 ${top} 128 ${vh}`}
       width={size}
       height={(size * vh) / 128}
       role="img"
       aria-label={label || 'Démonstration du mouvement'}
-      style={{ '--ath-id': id } as CSSProperties}
     >
       <defs>
-        <linearGradient id={`${id}-on`} x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0" className="ath-on-hi" />
-          <stop offset="1" className="ath-on-lo" />
+        <linearGradient id={`${id}-lim`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" className="a-g-lo" />
+          <stop offset="0.5" className="a-g-mid" />
+          <stop offset="1" className="a-g-hi" />
         </linearGradient>
-        <radialGradient id={`${id}-head`} cx="0.35" cy="0.3" r="0.8">
-          <stop offset="0" className="ath-skin-hi" />
-          <stop offset="1" className="ath-skin-lo" />
+        <linearGradient id={`${id}-tor`} x1="0" x2="1" y1="0" y2="0.2">
+          <stop offset="0" className="a-g-lo" />
+          <stop offset="0.55" className="a-g-mid" />
+          <stop offset="1" className="a-g-hi" />
+        </linearGradient>
+        <radialGradient id={`${id}-head`} cx="0.62" cy="0.32" r="0.8">
+          <stop offset="0" className="a-g-hi" />
+          <stop offset="0.6" className="a-g-mid" />
+          <stop offset="1" className="a-g-lo" />
         </radialGradient>
+        <linearGradient id={`${id}-on`} x1="0" x2="0.6" y1="0" y2="1">
+          <stop offset="0" className="a-g-on-hi" />
+          <stop offset="1" className="a-g-on" />
+        </linearGradient>
+        <linearGradient id={`${id}-sh`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" className="a-g-sh-hi" />
+          <stop offset="1" className="a-g-sh" />
+        </linearGradient>
       </defs>
-      <ellipse ref={set('shadow')} className="ath-shadow" cx={60} cy={G + 0.6} rx={17} ry={2.2} />
-      {(def.scene || []).map((s, i) => (
-        <SceneItem key={i} s={s} />
+      <ellipse ref={set('shadow')} className="a-shadow" cx={60} cy={G + 0.6} rx={17} ry={2.2} />
+      {(def.scene || []).map((sc, i) => (
+        <SceneItem key={i} s={sc} />
       ))}
-      {/* côté éloigné */}
-      <g className="ath-far">
-        <line ref={set('thighF')} className="ath-limb" strokeWidth={WIDTH.thigh} />
-        <line ref={set('shinF')} className="ath-limb" strokeWidth={WIDTH.shin} />
-        <line ref={set('footF')} className="ath-shoe" strokeWidth={4.2} />
-        {BELLIES.map((b, i) =>
-          b.both && (b.seg === 'thigh' || b.seg === 'shin') ? <ellipse key={i} ref={set(`m${i}F`)} rx={b.rx} ry={b.ry} className={`ath-m${on(b.m) ? ' on' : ''}`} style={on(b.m) ? { fill: `url(#${id}-on)` } : undefined} /> : null,
-        )}
-        <line ref={set('shortF')} className="ath-short" strokeWidth={WIDTH.thigh + 1.2} />
+      <g className="a-far">
+        {Leg('F')}
+        {def.props?.F ? (
+          <g ref={set('propF')}>
+            <PropShape k={def.props.F} />
+          </g>
+        ) : null}
+        {Arm('F')}
+        {def.props?.C && def.behind ? (
+          <g ref={set('propC')}>
+            <PropShape k={def.props.C} />
+          </g>
+        ) : null}
       </g>
-      {def.props?.F ? (
-        <g ref={set('propF')} className="ath-far-prop">
-          <PropShape k={def.props.F} />
-        </g>
-      ) : null}
-      <g className="ath-far">
-        <line ref={set('upperF')} className="ath-limb" strokeWidth={WIDTH.upper} />
-        <line ref={set('foreF')} className="ath-limb" strokeWidth={WIDTH.fore} />
-        <circle ref={set('handF')} r={2.6} className="ath-hand" />
-        {BELLIES.map((b, i) =>
-          b.both && (b.seg === 'upper' || b.seg === 'fore') ? <ellipse key={i} ref={set(`m${i}F`)} rx={b.rx} ry={b.ry} className={`ath-m${on(b.m) ? ' on' : ''}`} style={on(b.m) ? { fill: `url(#${id}-on)` } : undefined} /> : null,
-        )}
-        <circle ref={set('deltF')} r={3.9} className={`ath-m ath-delt${on('epaules') ? ' on' : ''}`} style={on('epaules') ? { fill: `url(#${id}-on)` } : undefined} />
-      </g>
-      {/* buste et tête */}
-      <g className="ath-core">
-        <line ref={set('torso')} className="ath-limb ath-torso" strokeWidth={WIDTH.torso} />
-        <line ref={set('girdle')} className="ath-limb ath-girdle" strokeWidth={7.5} />
-        <line ref={set('shorts')} className="ath-short" strokeWidth={WIDTH.torso + 0.6} />
-        {BELLIES.map((b, i) => (!b.both ? <ellipse key={i} ref={set(`m${i}N`)} rx={b.rx} ry={b.ry} className={`ath-m${on(b.m) ? ' on' : ''}`} style={on(b.m) ? { fill: `url(#${id}-on)` } : undefined} /> : null))}
-        {def.vest ? <line ref={set('vest')} className="ath-vest" strokeWidth={WIDTH.torso + 2} /> : null}
-        <line ref={set('neckl')} className="ath-limb" strokeWidth={4.6} />
-        <circle ref={set('head')} r={5.7} className="ath-head" style={{ fill: `url(#${id}-head)` }} />
-        <circle ref={set('eye')} r={0.9} className="ath-eye" />
-        <g ref={set('band_h')}>
-          <rect x={-5.9} y={-2.6} width={11.8} height={2} rx={1} className="ath-headband" />
-        </g>
-      </g>
-      {/* côté proche */}
-      <g className="ath-near">
-        <line ref={set('thighN')} className="ath-limb" strokeWidth={WIDTH.thigh} />
-        <line ref={set('shinN')} className="ath-limb" strokeWidth={WIDTH.shin} />
-        <line ref={set('footN')} className="ath-shoe" strokeWidth={4.2} />
-        {BELLIES.map((b, i) =>
-          b.both && (b.seg === 'thigh' || b.seg === 'shin') ? <ellipse key={i} ref={set(`m${i}N`)} rx={b.rx} ry={b.ry} className={`ath-m${on(b.m) ? ' on' : ''}`} style={on(b.m) ? { fill: `url(#${id}-on)` } : undefined} /> : null,
-        )}
-        <line ref={set('shortN')} className="ath-short" strokeWidth={WIDTH.thigh + 1.2} />
-        <line ref={set('upperN')} className="ath-limb" strokeWidth={WIDTH.upper} />
-        <line ref={set('foreN')} className="ath-limb" strokeWidth={WIDTH.fore} />
-        {BELLIES.map((b, i) =>
-          b.both && (b.seg === 'upper' || b.seg === 'fore') ? <ellipse key={i} ref={set(`m${i}N`)} rx={b.rx} ry={b.ry} className={`ath-m${on(b.m) ? ' on' : ''}`} style={on(b.m) ? { fill: `url(#${id}-on)` } : undefined} /> : null,
-        )}
-        <circle ref={set('deltN')} r={3.9} className={`ath-m ath-delt${on('epaules') ? ' on' : ''}`} style={on('epaules') ? { fill: `url(#${id}-on)` } : undefined} />
-        <circle ref={set('handN')} r={2.6} className="ath-hand" />
-      </g>
+      {Torso()}
+      {Head()}
+      {Leg('N')}
+      {Arm('N')}
       {def.props?.N ? (
         <g ref={set('propN')}>
           <PropShape k={def.props.N} />
         </g>
       ) : null}
-      {def.props?.C ? (
+      {def.props?.C && !def.behind ? (
         <g ref={set('propC')}>
           <PropShape k={def.props.C} />
         </g>

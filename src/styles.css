@@ -6224,163 +6224,6 @@ li.pj {
 }
 
 /* ===================================================================
-   Mannequin athlète animé (musculation)
-   =================================================================== */
-.ath {
-  --ath-skin: light-dark(#e4e1f0, #6f6c88);
-  --ath-skin-far: light-dark(#c8c2da, #4f4c66);
-  --ath-skin-hi: light-dark(#fdfcff, #8d8aa8);
-  --ath-skin-lo: light-dark(#cfc9e0, #4c4962);
-  --ath-m: light-dark(#d3cde5, #625e7c);
-  --ath-short: light-dark(#30355a, #1b1e34);
-  --ath-gear: light-dark(#6a7088, #8e94ad);
-  --ath-metal: light-dark(#9aa1b8, #c9cedd);
-  --ath-pad: light-dark(#363b60, #454a6e);
-  display: block;
-  overflow: visible;
-}
-.ath line {
-  stroke-linecap: round;
-}
-.ath .ath-limb {
-  stroke: var(--ath-skin);
-}
-.ath .ath-far .ath-limb {
-  stroke: var(--ath-skin-far);
-}
-.ath .ath-short {
-  stroke: var(--ath-short);
-}
-.ath .ath-shoe {
-  stroke: var(--c-sport);
-}
-.ath .ath-far .ath-shoe {
-  stroke: color-mix(in srgb, var(--c-sport) 70%, #000);
-}
-.ath .ath-m {
-  fill: var(--ath-skin-hi);
-  opacity: 0.55;
-}
-.ath .ath-far .ath-m {
-  opacity: 0.22;
-}
-.ath .ath-m.on,
-.ath .ath-far .ath-m.on {
-  opacity: 1;
-}
-.ath .ath-m.on {
-  filter: drop-shadow(0 0 1.6px rgba(255, 110, 30, 0.75));
-  animation: ath-glow 1.4s ease-in-out infinite;
-}
-.ath .ath-hand {
-  fill: var(--ath-skin);
-}
-.ath .ath-far .ath-hand {
-  fill: var(--ath-skin-far);
-}
-.ath .ath-eye {
-  fill: var(--ath-short);
-}
-.ath .ath-headband {
-  fill: var(--c-sport);
-}
-.ath .ath-vest {
-  stroke: color-mix(in srgb, var(--ath-short) 85%, var(--c-sport));
-  stroke-linecap: round;
-  opacity: 0.95;
-}
-.ath .ath-shadow {
-  fill: light-dark(rgba(40, 30, 90, 0.2), rgba(0, 0, 0, 0.45));
-}
-.ath .ath-on-hi {
-  stop-color: #ffc062;
-}
-.ath .ath-on-lo {
-  stop-color: #ef4a1a;
-}
-.ath .ath-skin-hi {
-  stop-color: var(--ath-skin-hi);
-}
-.ath .ath-skin-lo {
-  stop-color: var(--ath-skin-lo);
-}
-.ath .ath-gear rect,
-.ath .ath-gear-b {
-  fill: var(--ath-gear);
-}
-.ath .ath-gear .ath-pad {
-  fill: var(--ath-pad);
-}
-.ath .ath-gear .ath-metal {
-  fill: var(--ath-metal);
-}
-.ath .ath-wall {
-  fill: light-dark(#d9d3ea, #3b3852);
-}
-.ath .ath-box,
-.ath .ath-box rect {
-  fill: light-dark(#d2b48c, #7a6448);
-}
-.ath .ath-mat {
-  fill: color-mix(in srgb, var(--c-sleep) 55%, transparent);
-}
-.ath .ath-db circle,
-.ath .ath-db rect {
-  fill: #3a3f58;
-}
-.ath .ath-db .ath-db-back {
-  fill: #20233a;
-}
-.ath .ath-db-hub {
-  fill: #b9bfd2 !important;
-}
-.ath .ath-plate circle {
-  fill: #e8383b;
-}
-.ath .ath-plate .ath-plate-back {
-  fill: #9e1518;
-}
-.ath .ath-plate .ath-plate-ring {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.35);
-  stroke-width: 0.8;
-}
-.ath .ath-kb circle {
-  fill: #2c3049;
-}
-.ath .ath-kb-handle {
-  fill: none;
-  stroke: #2c3049;
-  stroke-width: 1.7;
-}
-.ath .ath-band {
-  stroke: #ff7a2f;
-  stroke-linecap: round;
-}
-@keyframes ath-glow {
-  50% {
-    filter: drop-shadow(0 0 3px rgba(255, 140, 40, 0.95)) brightness(1.12);
-  }
-}
-.ath.front .ath-far .ath-limb,
-.ath.front .ath-far .ath-hand {
-  stroke: var(--ath-skin);
-  fill: var(--ath-skin);
-}
-.ath.front .ath-far .ath-limb {
-  fill: none;
-}
-.ath.front .ath-far .ath-m {
-  opacity: 0.55;
-}
-.ath.front .ath-torso {
-  stroke-width: 19px;
-}
-.ath.front .ath-core > .ath-short {
-  stroke-width: 20px;
-}
-
-/* ===================================================================
    Musculation : rangs, compteurs, calendrier, scène plein écran
    =================================================================== */
 .rk {
@@ -7878,12 +7721,6 @@ li.pj {
     opacity: 0.7;
   }
 }
-.gym-hero .ath {
-  --ath-skin: #f6f3ff;
-  --ath-skin-far: #d9d2f0;
-  --ath-skin-hi: #ffffff;
-  --ath-skin-lo: #d9d2f0;
-}
 .gym-cta {
   position: relative;
   display: flex;
@@ -8400,13 +8237,9 @@ li.pj {
 .rn-fig .ath {
   width: 100%;
   height: auto;
-  --ath-skin: #f6f3ff;
-  --ath-skin-far: #cfc6ee;
-  --ath-skin-hi: #ffffff;
-  --ath-skin-lo: #cfc6ee;
   filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.35));
 }
-.rn-fig .ath .ath-shadow {
+.rn-fig .ath .a-shadow {
   fill: rgba(0, 0, 0, 0.35);
 }
 .rn-clock {
@@ -8688,12 +8521,6 @@ li.pj {
   color: #1a1030;
   font-size: 16px;
 }
-.rn-done .ath {
-  --ath-skin: #f6f3ff;
-  --ath-skin-far: #cfc6ee;
-  --ath-skin-hi: #fff;
-  --ath-skin-lo: #cfc6ee;
-}
 .sp-btns {
   display: flex;
   flex-wrap: wrap;
@@ -8754,4 +8581,179 @@ li.pj {
   .cr-info b {
     font-size: 13.5px;
   }
+}
+
+/* ===================================================================
+   Mannequin athlète animé (musculation) : même dessin que le mannequin du widget
+   =================================================================== */
+.ath {
+  --a-skin: light-dark(#e6e2f0, #5a5770);
+  --a-skin-hi: light-dark(#fdfcff, #7a7797);
+  --a-skin-lo: light-dark(#c1bad6, #3c394f);
+  --a-muscle: light-dark(#d9d4e6, #4f4c63);
+  --a-line: light-dark(rgba(84, 72, 130, 0.34), rgba(0, 0, 0, 0.45));
+  --a-on: #e8571c;
+  --a-on-hi: #ffb347;
+  --a-sh: light-dark(#34385a, #1d1f33);
+  --a-sh-hi: light-dark(#5b6190, #3a3e62);
+  --a-shoe: light-dark(#ffffff, #dcdeea);
+  --a-sole: light-dark(#bfc2da, #8d90a8);
+  --a-hair: light-dark(#4b3f60, #2a2436);
+  --a-face: light-dark(#5b4f78, #2a2436);
+  --ath-gear: light-dark(#6a7088, #8e94ad);
+  --ath-metal: light-dark(#9aa1b8, #c9cedd);
+  --ath-pad: light-dark(#363b60, #454a6e);
+  display: block;
+  overflow: visible;
+}
+.ath .a-g-hi { stop-color: var(--a-skin-hi); }
+.ath .a-g-mid { stop-color: var(--a-skin); }
+.ath .a-g-lo { stop-color: var(--a-skin-lo); }
+.ath .a-g-on-hi { stop-color: var(--a-on-hi); }
+.ath .a-g-on { stop-color: var(--a-on); }
+.ath .a-g-sh-hi { stop-color: var(--a-sh-hi); }
+.ath .a-g-sh { stop-color: var(--a-sh); }
+.ath .a-skin {
+  fill: var(--a-skin);
+  stroke: var(--a-line);
+  stroke-width: 0.32;
+}
+.ath .a-m {
+  fill: var(--a-muscle);
+  stroke: var(--a-line);
+  stroke-width: 0.32;
+}
+.ath .a-m.on {
+  stroke: rgba(255, 255, 255, 0.6);
+  stroke-width: 0.4;
+  animation: a-glow 1.4s ease-in-out infinite;
+}
+.ath .a-glute {
+  fill: color-mix(in srgb, var(--a-sh-hi) 70%, transparent);
+  stroke: rgba(255, 255, 255, 0.18);
+}
+.ath .a-shorts {
+  fill: var(--a-sh);
+}
+.ath .a-stripe {
+  fill: none;
+  stroke: var(--c-sport);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+.ath .a-belt {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 0.7;
+  stroke-linecap: round;
+}
+.ath .a-line {
+  fill: none;
+  stroke: var(--a-line);
+  stroke-width: 0.4;
+}
+.ath .a-shoe {
+  fill: var(--a-shoe);
+  stroke: var(--a-line);
+  stroke-width: 0.3;
+}
+.ath .a-sole {
+  fill: var(--a-sole);
+}
+.ath .a-lace {
+  fill: none;
+  stroke: var(--c-sport);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+.ath .a-hair {
+  fill: var(--a-hair);
+}
+.ath .a-band {
+  fill: var(--c-sport);
+}
+.ath .a-dot {
+  fill: var(--a-face);
+}
+.ath .a-face {
+  fill: none;
+  stroke: var(--a-face);
+  stroke-width: 0.55;
+  stroke-linecap: round;
+}
+.ath .a-vest {
+  fill: color-mix(in srgb, var(--a-sh) 88%, var(--c-sport));
+  stroke: rgba(255, 255, 255, 0.25);
+  stroke-width: 0.4;
+}
+.ath .a-far {
+  filter: brightness(0.86) saturate(0.95);
+}
+.ath .a-shadow {
+  fill: light-dark(rgba(40, 20, 90, 0.16), rgba(0, 0, 0, 0.42));
+}
+@keyframes a-glow {
+  50% {
+    filter: brightness(1.15) drop-shadow(0 0 1.6px rgba(255, 130, 40, 0.9));
+  }
+}
+/* décor et matériel */
+.ath .ath-gear rect,
+.ath .ath-gear-b {
+  fill: var(--ath-gear);
+}
+.ath .ath-gear .ath-pad {
+  fill: var(--ath-pad);
+}
+.ath .ath-gear .ath-metal {
+  fill: var(--ath-metal);
+}
+.ath .ath-wall {
+  fill: light-dark(#d9d3ea, #3b3852);
+}
+.ath .ath-box,
+.ath .ath-box rect {
+  fill: light-dark(#d2b48c, #7a6448);
+}
+.ath .ath-mat {
+  fill: color-mix(in srgb, var(--c-sleep) 55%, transparent);
+}
+.ath .ath-db circle,
+.ath .ath-db rect {
+  fill: #3a3f58;
+}
+.ath .ath-db .ath-db-back {
+  fill: #20233a;
+}
+.ath .ath-db-hub {
+  fill: #b9bfd2 !important;
+}
+.ath .ath-plate circle {
+  fill: #e8383b;
+}
+.ath .ath-plate .ath-plate-back {
+  fill: #9e1518;
+}
+.ath .ath-plate .ath-plate-ring {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 0.8;
+}
+.ath .ath-kb circle {
+  fill: #2c3049;
+}
+.ath .ath-kb-handle {
+  fill: none;
+  stroke: #2c3049;
+  stroke-width: 1.7;
+}
+.ath .ath-band {
+  stroke: #ff7a2f;
+  stroke-linecap: round;
+}
+.ath .a-knee {
+  stroke: none;
+}
+.ath.front .a-far {
+  filter: none;
 }
