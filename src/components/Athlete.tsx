@@ -5,7 +5,7 @@
 // puis seules les coordonnées sont mises à jour (une boucle d'animation partagée, en pause hors écran).
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { MuscleId } from '../lib/types';
-import { SPRITES, spriteBox, spriteFrame } from './sprites';
+import { PUPPET, WRIST, type Piece } from './puppet';
 
 type P = [number, number];
 const R = Math.PI / 180;
@@ -1238,12 +1238,20 @@ function setTf(el: SVGElement | null | undefined, at: P, a = 0, sy = 1) {
 /** Place un segment de a vers c (son repère local : +y le long du segment). */
 const place = (el: SVGElement | null | undefined, a: P, c: P) => setTf(el, a, angOf(a, c) - 90);
 
+/** Une pièce du pantin, posée dans le repère de son segment. */
+function Img({ p }: { p: Piece }) {
+  return <image href={p.src} width={p.w} height={p.h} transform={p.tf} preserveAspectRatio="none" />;
+}
+
 /** Applique une pose au dessin. */
-function paint(r: Refs, pose: Pose) {
+function paint(r: Refs, pose: Pose, now = 0) {
   const tdir = angOf(pose.hip, pose.neck);
   const tlen = Math.hypot(pose.neck[0] - pose.hip[0], pose.neck[1] - pose.hip[1]);
   setTf(r.torso, pose.hip, tdir + 90, tlen / L.T);
-  setTf(r.head, pose.head, angOf(pose.neck, pose.head) + 90);
+  const ha = angOf(pose.neck, pose.head) + 90;
+  setTf(r.head, pose.head, ha);
+  // rubans du bandeau : ils pendent vers le sol (on compense l'inclinaison de la tête) et flottent un peu
+  r.rib?.setAttribute('transform', `rotate(${(-ha * 0.85 + (now ? Math.sin(now / 260) * 6 - 2 : 0)).toFixed(1)})`);
   for (const s of ['N', 'F'] as const) {
     const leg = s === 'N' ? pose.legN : pose.legF;
     const arm = s === 'N' ? pose.armN : pose.armF;
@@ -1252,6 +1260,15 @@ function paint(r: Refs, pose: Pose) {
     place(r['foot' + s], leg.a, leg.t);
     place(r['upper' + s], s === 'N' ? pose.sN : pose.sF, arm[0]);
     place(r['fore' + s], arm[0], arm[1]);
+    // pantin : main au poignet, posée à plat (doigts vers l'avant) quand elle est au sol
+    if (r['hand' + s]) {
+      const flat = arm[1][1] > G - 4.5 && !r['hand' + s]!.hasAttribute('data-grip');
+      const wrist = flat ? ([arm[1][0] - 1.2, G - 2.1] as P) : mix(arm[0], arm[1], WRIST);
+      setTf(r['hand' + s], wrist, flat ? -90 : angOf(arm[0], arm[1]) - 90);
+      r['handI' + s]?.setAttribute('transform', flat ? 'scale(0.55 1)' : '');
+    }
+    // pied tourné vers l'arrière : on retourne la basket (sinon elle serait à l'envers)
+    r['footI' + s]?.setAttribute('transform', leg.t[0] < leg.a[0] - 0.5 ? 'matrix(-1 0 0 1 0 0)' : '');
   }
   for (const k of ['N', 'F', 'C'] as const) {
     const p = pose.props?.[k];
@@ -1431,6 +1448,7 @@ export function Athlete({
   fit = true,
   className = '',
   label,
+  vector = false,
 }: {
   anim: string;
   muscles?: MuscleId[];
@@ -1444,16 +1462,18 @@ export function Athlete({
   fit?: boolean; // cadrage au plus près (sinon cadre fixe, pour la salle de sport)
   className?: string;
   label?: string;
+  vector?: boolean; // ancien mannequin dessiné en formes (sinon le pantin illustré, de profil)
 }) {
   const id = 'at' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const def = useMemo(() => build(anim), [anim]);
-  const sprite = SPRITES[anim];
-  const sbox = sprite ? spriteBox(sprite) : null;
   const front = useMemo(() => !!def.pose(0, 0).front, [def]);
+  // pantin illustré : les vues de profil (les mouvements vus de face gardent le dessin en formes)
+  const pup = !front && !vector;
+  // mains : poing fermé quand il tient une charge, une barre ou un élastique
+  const grip = !!(def.props?.N || def.props?.F || def.props?.C || def.band || (def.scene || []).some((sc) => ['pullbar', 'lowbar', 'dipbar', 'post', 'anchor'].includes(sc.k)));
   // cadrage : on coupe le vide au-dessus des exercices au sol
   const top = useMemo(() => {
     let min = 99;
-    if (sbox) return fit ? Math.max(-8, Math.min(40, Math.floor(sbox.y - 4))) : -10;
     for (let i = 0; i <= 8; i++) {
       const p = i / 8;
       const ps = def.pose(phaseT(def, p), p);
@@ -1463,7 +1483,7 @@ export function Athlete({
     }
     for (const sc of def.scene || []) min = Math.min(min, sc.k === 'wall' ? -8 : sc.k === 'chair' ? sc.y - 22 : sc.y);
     return fit ? Math.max(-8, Math.min(40, Math.floor(min - 10))) : -10;
-  }, [def, fit, sbox]);
+  }, [def, fit]);
   const vh = 98 - top;
   const refs = useRef<Refs>({});
   const root = useRef<SVGSVGElement>(null);
@@ -1479,22 +1499,17 @@ export function Athlete({
   }, []);
 
   useLayoutEffect(() => {
-    // illustrations : on règle l'opacité de chaque image clé
-    const show = (p: number) => {
-      if (sprite) {
-        const k = spriteFrame(sprite, phaseT(def, p));
-        sprite.frames.forEach((_, i) => refs.current['sp' + i]?.setAttribute('opacity', i === k ? '1' : '0'));
-      } else paint(refs.current, def.pose(phaseT(def, p), p));
+    const draw = (now: number) => {
+      const p = (((now - start.current) / 1000 / cycle) % 1 + 1) % 1;
+      paint(refs.current, def.pose(phaseT(def, p), p), now);
     };
-    const draw = (now: number) => show((((now - start.current) / 1000 / cycle) % 1 + 1) % 1);
     if (phase !== undefined) {
-      show(phase);
+      paint(refs.current, def.pose(phaseT(def, phase), phase));
       return;
     }
     // image fixe : position la plus parlante du mouvement
     if (reduced()) {
-      if (sprite) show(0.45);
-      else paint(refs.current, def.pose(def.timing === 'loop' ? 0.25 : 1, 0.25));
+      paint(refs.current, def.pose(def.timing === 'loop' ? 0.25 : 1, 0.25));
       return;
     }
     draw(performance.now());
@@ -1528,7 +1543,7 @@ export function Athlete({
       off();
       io?.disconnect();
     };
-  }, [def, cycle, paused, phase, sprite]);
+  }, [def, cycle, paused, phase, pup]);
 
   const lim = `url(#${id}-lim)`;
   const hot = `url(#${id}-on)`;
@@ -1539,7 +1554,24 @@ export function Athlete({
   };
   const F = front ? FR_ : null;
 
-  const Leg = (s: 'N' | 'F') => (
+  const Leg = (s: 'N' | 'F') => pup ? (
+    <g key={'leg' + s}>
+      {/* la cuisse proche est dessinée à part, sous le short du tronc (jonction de la hanche invisible) */}
+      {s === 'F' ? (
+        <g ref={set('thighF')}>
+          <Img p={PUPPET.thigh} />
+        </g>
+      ) : null}
+      <g ref={set('shin' + s)}>
+        <Img p={PUPPET.shin} />
+      </g>
+      <g ref={set('foot' + s)}>
+        <g ref={set('footI' + s)}>
+          <Img p={PUPPET.foot} />
+        </g>
+      </g>
+    </g>
+  ) : (
     <g key={'leg' + s}>
       <g ref={set('thigh' + s)}>
         <g transform="scale(1.16 1)">
@@ -1579,7 +1611,21 @@ export function Athlete({
       )}
     </g>
   );
-  const Arm = (s: 'N' | 'F') => (
+  const Arm = (s: 'N' | 'F') => pup ? (
+    <g key={'arm' + s}>
+      <g ref={set('upper' + s)}>
+        <Img p={PUPPET.upper} />
+      </g>
+      <g ref={set('fore' + s)}>
+        <Img p={PUPPET.fore} />
+      </g>
+      <g ref={set('hand' + s)} data-grip={grip ? '' : undefined}>
+        <g ref={set('handI' + s)}>
+          <Img p={grip ? PUPPET.fist : PUPPET.hand} />
+        </g>
+      </g>
+    </g>
+  ) : (
     <g key={'arm' + s}>
       <g ref={set('upper' + s)}>
         <g transform="scale(1.2 1)">
@@ -1604,7 +1650,12 @@ export function Athlete({
     </g>
   );
   const Torso = () =>
-    F ? (
+    pup ? (
+      <g ref={set('torso')}>
+        <Img p={PUPPET.torso} />
+        {def.vest ? <path d={SH_.vest} className="a-vest" transform="scale(1.12 1)" /> : null}
+      </g>
+    ) : F ? (
       <g ref={set('torso')}>
         <path d="M-2.3,-25 C-2.5,-28 -2.1,-30.4 -1.7,-32 L1.7,-32 C2.1,-30.4 2.5,-28 2.3,-25 Z" className="a-skin" style={{ fill: lim }} />
         {[1, -1].map((k) => (
@@ -1640,7 +1691,16 @@ export function Athlete({
       </g>
     );
   const Head = () =>
-    F ? (
+    pup ? (
+      <g ref={set('head')}>
+        <g transform={`translate(${PUPPET.ribAt[0].toFixed(2)} ${PUPPET.ribAt[1].toFixed(2)})`}>
+          <g ref={set('rib')}>
+            <Img p={PUPPET.rib} />
+          </g>
+        </g>
+        <Img p={PUPPET.head} />
+      </g>
+    ) : F ? (
       <g ref={set('head')}>
         <ellipse cx={-4.9} cy={-0.4} rx={0.9} ry={1.5} className="a-skin" style={{ fill: lim }} />
         <ellipse cx={4.9} cy={-0.4} rx={0.9} ry={1.5} className="a-skin" style={{ fill: lim }} />
@@ -1666,7 +1726,7 @@ export function Athlete({
   return (
     <svg
       ref={root}
-      className={`ath${front ? ' front' : ''} ${className}`}
+      className={`ath${front ? ' front' : ''}${pup ? ' pup' : ''} ${className}`}
       viewBox={`-4 ${top} 128 ${vh}`}
       width={size}
       height={(size * vh) / 128}
@@ -1699,24 +1759,6 @@ export function Athlete({
         </linearGradient>
       </defs>
       <g transform={mirror ? 'translate(120 0) scale(-1 1)' : undefined}>
-      {sprite && sbox ? (
-        <g className="ath-sprite">
-          {sprite.frames.map((src, i) => (
-            <image
-              key={i}
-              ref={set('sp' + i)}
-              href={src}
-              x={sbox.x.toFixed(2)}
-              y={sbox.y.toFixed(2)}
-              width={sbox.w.toFixed(2)}
-              height={sbox.h.toFixed(2)}
-              opacity={i === 0 ? 1 : 0}
-              preserveAspectRatio="none"
-            />
-          ))}
-        </g>
-      ) : (
-      <>
       <ellipse ref={set('shadow')} className="a-shadow" cx={60} cy={G + 0.6} rx={17} ry={2.2} />
       {bare
         ? null
@@ -1737,6 +1779,11 @@ export function Athlete({
           </g>
         ) : null}
       </g>
+      {pup ? (
+        <g ref={set('thighN')}>
+          <Img p={PUPPET.thigh} />
+        </g>
+      ) : null}
       {Torso()}
       {Head()}
       {Leg('N')}
@@ -1752,8 +1799,6 @@ export function Athlete({
         </g>
       ) : null}
       {def.band ? <line ref={set('bandl')} className="ath-band" strokeWidth={1.6} /> : null}
-      </>
-      )}
       </g>
     </svg>
   );
@@ -1763,8 +1808,7 @@ export function Athlete({
  *  `dropped` : ses charges posées au sol pendant la récup. */
 export function GymGear({ anim, dropped = false }: { anim: string; dropped?: boolean }) {
   const def = useMemo(() => build(anim), [anim]);
-  // les illustrations ont leur propre tapis
-  const scene = (def.scene || []).filter((sc) => !(SPRITES[anim] && sc.k === 'mat'));
+  const scene = def.scene || [];
   const kinds = [def.props?.N, def.props?.F, def.props?.C].filter((k): k is Kind => !!k && k !== 'bottle');
   const floor: { k: Kind; at: P }[] = [];
   kinds.forEach((k, i) => {
