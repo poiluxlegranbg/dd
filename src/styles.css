@@ -15684,3 +15684,551 @@ button.skm-s {
     display: inline;
   }
 }
+
+/* ===================================================================
+   Ma journée : le livre sur le pupitre et la bibliothèque des jours
+   =================================================================== */
+.page.jp > .page-head,
+.page.jp > .page-head .muted,
+.page.jp > .page-head .datenav,
+.page.jp > .page-head .icon-btn {
+  color: #fff;
+}
+.page.jp > .page-head .muted,
+.page.jp > .page-head .datenav-label span {
+  color: rgba(255, 240, 220, 0.85);
+}
+body:has(.page.jp) .topbar .brand {
+  color: #fff;
+}
+/* le fond : les rayonnages de la bibliothèque */
+.lbw {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #2a170c;
+}
+.backdrop > .lbw {
+  z-index: 1;
+}
+.lbw-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lbw-book {
+  opacity: 0.78;
+}
+.lbw-shadow {
+  fill: rgba(0, 0, 0, 0.35);
+}
+.lbw-veil {
+  fill: rgba(28, 12, 4, 0.42);
+}
+.lbw-glow {
+  animation: lbw-flicker 5s ease-in-out infinite alternate;
+}
+.lbw-glow.g2 {
+  animation-delay: -2.5s;
+}
+@keyframes lbw-flicker {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.75;
+  }
+}
+.lbw-dust i {
+  position: absolute;
+  bottom: -10px;
+  border-radius: 50%;
+  background: rgba(255, 220, 160, 0.55);
+  box-shadow: 0 0 6px rgba(255, 210, 140, 0.8);
+  animation: lbw-dust 14s linear infinite;
+}
+@keyframes lbw-dust {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(40px, -105vh);
+    opacity: 0;
+  }
+}
+
+/* le livre ouvert */
+.jl {
+  display: grid;
+  justify-items: center;
+  padding-top: 8px;
+}
+.jlb {
+  --paper-a: #fdf6e6;
+  --paper-b: #ead9b6;
+  --ink-b: #3a2817;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+  width: min(100%, 980px);
+  padding: 10px;
+  color: var(--ink-b);
+  perspective: 1800px;
+}
+.jlb-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--bc) 85%, #fff), var(--bc) 40%, color-mix(in srgb, var(--bc) 70%, #000));
+  box-shadow: 0 30px 50px -20px rgba(0, 0, 0, 0.75), inset 0 0 0 2px rgba(255, 215, 140, 0.35);
+}
+.jlb-page {
+  position: relative;
+  min-width: 0;
+  padding: 22px 22px 46px;
+  background: var(--paper-a);
+  box-shadow: 0 1px 0 #d9c7a2, 0 2px 0 #f4e9d1, 0 3px 0 #d9c7a2, 0 4px 0 #f4e9d1;
+}
+.jlb-page.left {
+  border-radius: 10px 4px 4px 10px;
+  background: linear-gradient(90deg, var(--paper-a) 78%, var(--paper-b));
+  animation: jl-fade 0.6s var(--ease) both;
+}
+.jlb-page.right {
+  border-radius: 4px 10px 10px 4px;
+  background: linear-gradient(270deg, var(--paper-a) 80%, var(--paper-b));
+  transform-origin: left center;
+  animation: jl-turn 0.75s var(--ease) both;
+}
+@keyframes jl-turn {
+  0% {
+    transform: rotateY(-95deg);
+    opacity: 0.2;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes jl-fade {
+  from {
+    opacity: 0;
+  }
+}
+.jlb-gutter {
+  position: relative;
+  background: linear-gradient(90deg, var(--paper-b), #b89c6c 50%, var(--paper-b));
+  box-shadow: inset 0 0 6px rgba(80, 50, 20, 0.4);
+}
+.jlb-dow {
+  margin: 0;
+  color: color-mix(in srgb, var(--bc) 80%, #000);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.jlb-num {
+  margin: -2px 0 -4px;
+  color: var(--bc);
+  font: 700 76px/1 Georgia, 'Times New Roman', serif;
+  text-align: center;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.6);
+}
+.jlb-month {
+  margin: 0;
+  font: italic 500 17px Georgia, 'Times New Roman', serif;
+  text-align: center;
+  text-transform: capitalize;
+}
+.jlb-orn {
+  display: block;
+  margin: 6px 0 4px;
+  color: color-mix(in srgb, var(--bc) 60%, #b89c6c);
+  font-size: 20px;
+  text-align: center;
+}
+.jlb-h {
+  margin: 12px 0 6px;
+  color: color-mix(in srgb, var(--ink-b) 75%, transparent);
+  font: italic 600 14px Georgia, 'Times New Roman', serif;
+}
+.jlb-tip {
+  margin: 12px 0 0;
+  color: color-mix(in srgb, var(--ink-b) 70%, transparent);
+  font: italic 14px Georgia, 'Times New Roman', serif;
+}
+.jlb .glance li {
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink-b);
+}
+.jlb .glance-empty {
+  color: color-mix(in srgb, var(--ink-b) 65%, transparent);
+  font-style: italic;
+}
+.jlb .wn-days span {
+  color: color-mix(in srgb, var(--ink-b) 70%, transparent);
+}
+/* la page d'écriture prend le papier du livre */
+.jlb .jn-paper {
+  background: transparent;
+  box-shadow: none;
+  padding-top: 4px;
+}
+.jlb .jn-paper.focus {
+  box-shadow: none;
+}
+.jlb .jn-tape {
+  display: none;
+}
+.jlb .jn-text,
+.jlb .jn-text:focus-visible {
+  --ink: var(--ink-b);
+  color: var(--ink-b);
+  font: italic 500 18px/var(--lh) Georgia, 'Times New Roman', serif;
+  background:
+    linear-gradient(90deg, transparent 38px, rgba(190, 70, 60, 0.35) 38px 39.5px, transparent 39.5px),
+    repeating-linear-gradient(180deg, transparent 0 calc(var(--lh) - 1px), rgba(120, 90, 50, 0.22) calc(var(--lh) - 1px) var(--lh));
+  background-attachment: local;
+}
+.jlb .jn-text::placeholder {
+  color: rgba(90, 65, 35, 0.55);
+}
+.jlb .jn-ok {
+  color: #2f6a46;
+}
+.jlb-corner {
+  position: absolute;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  background: linear-gradient(135deg, transparent 50%, #e2cfa6 50%);
+  color: #7a5a30;
+  cursor: pointer;
+  transition: transform 0.25s var(--spring);
+}
+.jlb-corner svg {
+  width: 18px;
+  height: 18px;
+  margin: 14px 0 0 14px;
+}
+.jlb-corner.prev {
+  left: 0;
+  border-bottom-left-radius: 10px;
+  background: linear-gradient(225deg, transparent 50%, #e2cfa6 50%);
+}
+.jlb-corner.prev svg {
+  margin: 14px 14px 0 0;
+}
+.jlb-corner.next {
+  right: 0;
+  border-bottom-right-radius: 10px;
+}
+.jlb-corner:hover:not(:disabled) {
+  transform: scale(1.12);
+}
+.jlb-corner:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.jlb-ribbon {
+  position: absolute;
+  top: -4px;
+  right: calc(50% - 6px);
+  width: 12px;
+  height: calc(100% + 26px);
+  background: linear-gradient(90deg, #a8242f, #d8404a 50%, #a8242f);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 92%, 0 100%);
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.92;
+}
+/* le pupitre */
+.jl-stand {
+  display: block;
+  width: min(92%, 760px);
+  height: auto;
+  margin-top: -4px;
+}
+.jl-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: jl-flame 0.9s ease-in-out infinite alternate;
+}
+@keyframes jl-flame {
+  from {
+    transform: scale(0.9, 1) rotate(-3deg);
+  }
+  to {
+    transform: scale(1.05, 1.12) rotate(3deg);
+  }
+}
+.jl-glow {
+  animation: lbw-flicker 1.6s ease-in-out infinite alternate;
+}
+.jl-quill {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: jl-quill 6s ease-in-out infinite;
+}
+@keyframes jl-quill {
+  50% {
+    transform: rotate(-4deg);
+  }
+}
+/* téléphone : les deux pages l'une au-dessus de l'autre (le livre tenu en hauteur) */
+@media (max-width: 699px) {
+  .jlb {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 12px auto;
+    padding: 8px;
+  }
+  .jlb-page {
+    padding: 16px 16px 46px;
+  }
+  .jlb-page.left {
+    border-radius: 10px 10px 4px 4px;
+    background: linear-gradient(180deg, var(--paper-a) 80%, var(--paper-b));
+    padding-bottom: 18px;
+  }
+  .jlb-page.right {
+    border-radius: 4px 4px 10px 10px;
+    background: linear-gradient(0deg, var(--paper-a) 82%, var(--paper-b));
+    transform-origin: center top;
+    animation-name: jl-turn-v;
+  }
+  @keyframes jl-turn-v {
+    0% {
+      transform: rotateX(95deg);
+      opacity: 0.2;
+    }
+    60% {
+      opacity: 1;
+    }
+    100% {
+      transform: none;
+    }
+  }
+  .jlb-gutter {
+    background: linear-gradient(180deg, var(--paper-b), #b89c6c 50%, var(--paper-b));
+  }
+  .jlb-num {
+    font-size: 58px;
+  }
+  .jlb-page.left .jlb-corner {
+    display: none;
+  }
+  .jlb-page.right .jlb-corner.next {
+    right: 0;
+  }
+  .jlb-ribbon {
+    right: 12px;
+    width: 9px;
+  }
+}
+/* sur téléphone le bouton « jour précédent » passe sur la page d'écriture */
+@media (max-width: 699px) {
+  .jlb-page.left {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: center;
+  }
+  .jlb-page.left > .jlb-dow,
+  .jlb-page.left > .jlb-num,
+  .jlb-page.left > .jlb-month {
+    grid-column: 1;
+  }
+  .jlb-page.left > .jlb-orn {
+    display: none;
+  }
+  .jlb-page.left > .jlb-h,
+  .jlb-page.left > .glance,
+  .jlb-page.left > .glance-empty,
+  .jlb-page.left > .wn,
+  .jlb-page.left > .jlb-tip {
+    grid-column: 1 / -1;
+  }
+}
+
+/* la bibliothèque des jours */
+.dlib {
+  display: grid;
+  gap: 12px;
+}
+.dlib-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #fff;
+}
+.dlib-plaque {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f2d38a, #c99a3e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 6px 14px -6px rgba(0, 0, 0, 0.6);
+  color: #4a2e0c;
+  font: 700 17px Georgia, 'Times New Roman', serif;
+}
+.dlib-plaque svg {
+  width: 18px;
+  height: 18px;
+}
+.dlib-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgba(255, 240, 220, 0.9);
+  font-size: 14px;
+}
+.dlib-stats svg {
+  width: 16px;
+  height: 16px;
+  color: #ffb347;
+}
+.dlib-case {
+  display: grid;
+  gap: 6px;
+  padding: 14px 12px 8px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #3a2014, #2a160c);
+  box-shadow: inset 0 0 0 10px #6e4124, inset 0 0 0 12px #4a2a14, inset 0 18px 30px -10px rgba(0, 0, 0, 0.6), 0 24px 40px -20px rgba(0, 0, 0, 0.8);
+}
+.dlib-shelf {
+  padding: 0 8px;
+}
+.dlib-label {
+  display: inline-block;
+  margin: 6px 0 4px 4px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #e8c77a, #b98a34);
+  color: #3d2508;
+  font: 700 12.5px Georgia, 'Times New Roman', serif;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+.dlib-label small {
+  font-weight: 500;
+  opacity: 0.8;
+}
+.dlib-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 104px;
+  padding: 0 6px;
+  border-bottom: 12px solid #7a4a28;
+  box-shadow: 0 10px 8px -6px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.25), transparent 30%);
+  border-radius: 2px;
+}
+.dbk {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 24px;
+  height: var(--h);
+  padding: 0;
+  border: 0;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(90deg, #cbb994, #efe3c8 45%, #d5c4a0);
+  opacity: 0.42;
+  cursor: pointer;
+  transition: transform 0.3s var(--spring), opacity 0.3s, box-shadow 0.3s;
+}
+.dbk.on {
+  flex-grow: 1.6;
+  max-width: 30px;
+  opacity: 1;
+  background:
+    linear-gradient(180deg, transparent 9%, #e8c77a 9% 12%, transparent 12% 86%, #e8c77a 86% 89%, transparent 89%),
+    linear-gradient(90deg, color-mix(in srgb, var(--c) 65%, #000), var(--c) 30%, color-mix(in srgb, var(--c) 75%, #fff) 52%, var(--c) 72%, color-mix(in srgb, var(--c) 55%, #000));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.dbk-n {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  color: #6a5432;
+  font: 700 9px Georgia, 'Times New Roman', serif;
+  white-space: nowrap;
+}
+.dbk.on .dbk-n {
+  color: #ffe6a6;
+  font-size: 10px;
+}
+.dbk:hover {
+  transform: translateY(-5px);
+  opacity: 1;
+}
+.dbk.sel {
+  transform: translateY(-12px);
+  opacity: 1;
+  box-shadow: 0 0 0 2px #ffe9a6, 0 0 16px rgba(255, 220, 140, 0.9);
+  z-index: 1;
+}
+.dbk.today::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #ffd36e;
+  box-shadow: 0 0 8px #ffd36e;
+}
+.dbk:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.dlib-end {
+  flex: none;
+  width: 12px;
+  height: 58%;
+  margin-left: 4px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(90deg, #8a5a32, #b07a48 50%, #7a4a28);
+}
+.btn.dlib-more {
+  justify-self: center;
+  color: #fff;
+}
+.dlib-help {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: rgba(255, 240, 220, 0.85);
+  font-size: 13.5px;
+}
+.dlib-help svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}

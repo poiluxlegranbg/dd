@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, FolderKanban, Minus, NotebookPen, Pencil, Plus, Target, Trash2, TrendingUp, Wallet } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, FolderKanban, Minus, Pencil, Plus, Target, Trash2, TrendingUp, Wallet } from 'lucide-react';
 import { useApp } from '../app-context';
 import { CapitalForm, GoalForm, ProjectForm, TxForm } from '../components/forms';
 import { LineChart } from '../components/LineChart';
@@ -9,7 +9,6 @@ import { Kpis, PageHead } from '../components/PageHead';
 import { Bars, Empty, Progress, Segmented } from '../components/ui';
 import {
   capitalSeries,
-  getDay,
   getGoals,
   getMonthTx,
   getProjects,
@@ -24,7 +23,7 @@ import {
   uid,
   useDocs,
 } from '../lib/data';
-import { addMonths, daysInMonth, diffDays, lastDays, monthLabel, monthOf, relativeDay, shortDate, todayKey } from '../lib/date';
+import { addMonths, daysInMonth, diffDays, monthLabel, monthOf, relativeDay, shortDate, todayKey } from '../lib/date';
 import { compactMoney, money, num, pct } from '../lib/format';
 import { GOAL_CAT_LABEL, PROJECT_STATUS, PROJECT_STATUS_LABEL } from '../lib/labels';
 import type { Project, ProjectStatus, Transaction } from '../lib/types';
@@ -32,54 +31,24 @@ import { capitalPoints } from '../widgets/Widgets';
 import { bumpGoal, goalStep, GoalTrail } from '../components/GoalViz';
 import { projectColor, ProjectRing, TaskBlocks } from '../components/ProjectViz';
 import { catColor, catIcon, goalStyle } from '../lib/icons';
-import { DayGlance, Ephemeride, JournalNote, WeekNotes } from '../components/Journal';
+import { DayLibrary, LibraryBackdrop, Lectern } from '../components/JournalViz';
 
 const style = (c: string) => ({ '--mc': c }) as CSSProperties;
 
 /* ================= Ma journée ================= */
 export function JournalPage() {
   const { date, today, setDate } = useApp();
-  const docs = useDocs();
-  const end = date > today ? today : date;
-  const days = lastDays(end, 60);
-  const entries = [...days].reverse().filter((k) => getDay(docs, k).journal);
-  const last30 = lastDays(end, 30).filter((k) => getDay(docs, k).journal).length;
-
+  // un livre touché dans la bibliothèque s'ouvre sur le pupitre
+  const open = (k: string) => {
+    setDate(k);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   return (
-    <div className="page" style={style('var(--c-journal)')}>
-      <PageHead id="journal" sub="Une phrase pour résumer ta journée, et le plaisir de relire les précédentes." dated />
-      <section className="card journal-day">
-        <h2 className="card-title">{relativeDay(date, today)}</h2>
-        <div className="jn-head">
-          <Ephemeride date={date} />
-          <div className="jn-side">
-            <DayGlance date={date} />
-            <WeekNotes date={date} />
-          </div>
-        </div>
-        <JournalNote key={date} date={date} rows={5} />
-        <p className="muted small">
-          Le texte est gardé en brouillon tant que tu n’as pas appuyé sur « Ajouter ma note ». {last30} jour{last30 > 1 ? 's' : ''} écrit{last30 > 1 ? 's' : ''} sur les 30 derniers.
-        </p>
-      </section>
-      <section className="card">
-        <h2 className="card-title">Mes journées</h2>
-        {entries.length ? (
-          <ul className="journal-list">
-            {entries.map((k) => (
-              <li key={k}>
-                <button type="button" onClick={() => setDate(k)} aria-current={k === date ? 'date' : undefined}>
-                  <NotebookPen aria-hidden="true" className="j-ico" />
-                  <span className="j-date">{relativeDay(k, today)}</span>
-                  <span className="j-text">{getDay(docs, k).journal}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Empty icon={NotebookPen} color="var(--c-journal)" title="Pas encore de journée écrite" text="Une phrase chaque soir suffit." />
-        )}
-      </section>
+    <div className="page jp" style={style('var(--c-journal)')}>
+      <LibraryBackdrop />
+      <PageHead id="journal" sub="Écris ta journée dans le livre du pupitre : chaque jour devient un livre de ta bibliothèque." dated />
+      <Lectern date={date} today={today} onDate={setDate} />
+      <DayLibrary date={date} today={today} onPick={open} />
     </div>
   );
 }
