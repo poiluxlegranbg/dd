@@ -5,7 +5,7 @@
 // puis seules les coordonnées sont mises à jour (une boucle d'animation partagée, en pause hors écran).
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { MuscleId } from '../lib/types';
-import { SPRITES, spriteBox, spriteWeights } from './sprites';
+import { SPRITES, spriteBox, spriteFrame } from './sprites';
 
 type P = [number, number];
 const R = Math.PI / 180;
@@ -1482,8 +1482,8 @@ export function Athlete({
     // illustrations : on règle l'opacité de chaque image clé
     const show = (p: number) => {
       if (sprite) {
-        const w = spriteWeights(sprite.frames.length, phaseT(def, p), p < 0.5);
-        w.forEach((o, i) => refs.current['sp' + i]?.setAttribute('opacity', o.toFixed(3)));
+        const k = spriteFrame(sprite, phaseT(def, p));
+        sprite.frames.forEach((_, i) => refs.current['sp' + i]?.setAttribute('opacity', i === k ? '1' : '0'));
       } else paint(refs.current, def.pose(phaseT(def, p), p));
     };
     const draw = (now: number) => show((((now - start.current) / 1000 / cycle) % 1 + 1) % 1);
