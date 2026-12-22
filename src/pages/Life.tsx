@@ -1,5 +1,5 @@
-import { useState, type CSSProperties } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, FolderKanban, Minus, Pencil, Plus, Target, Trash2, TrendingUp, Wallet } from 'lucide-react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, FolderKanban, Pencil, Plus, Target, Trash2, TrendingUp, Wallet } from 'lucide-react';
 import { useApp } from '../app-context';
 import { CapitalForm, GoalForm, ProjectForm, TxForm } from '../components/forms';
 import { LineChart } from '../components/LineChart';
@@ -24,13 +24,14 @@ import {
   useDocs,
 } from '../lib/data';
 import { addMonths, daysInMonth, diffDays, monthLabel, monthOf, relativeDay, shortDate, todayKey } from '../lib/date';
-import { compactMoney, money, num, pct } from '../lib/format';
-import { GOAL_CAT_LABEL, PROJECT_STATUS, PROJECT_STATUS_LABEL } from '../lib/labels';
+import { compactMoney, money } from '../lib/format';
+import { PROJECT_STATUS, PROJECT_STATUS_LABEL } from '../lib/labels';
 import type { Project, ProjectStatus, Transaction } from '../lib/types';
 import { capitalPoints } from '../widgets/Widgets';
-import { bumpGoal, goalStep, GoalTrail } from '../components/GoalViz';
+import { bumpGoal, goalStep } from '../components/GoalViz';
+import { Ascent, campOf, ExpedCard, ExpedStats, MountainBackdrop, SummitParty } from '../components/MountainViz';
 import { projectColor, ProjectRing, TaskBlocks } from '../components/ProjectViz';
-import { catColor, catIcon, goalStyle } from '../lib/icons';
+import { catColor, catIcon } from '../lib/icons';
 import { DayLibrary, LibraryBackdrop, Lectern } from '../components/JournalViz';
 
 const style = (c: string) => ({ '--mc': c }) as CSSProperties;
@@ -55,121 +56,88 @@ export function JournalPage() {
 
 /* ================= Objectifs ================= */
 export function GoalsPage() {
-  const { openSheet, toast } = useApp();
+  const { openSheet } = useApp();
   const docs = useDocs();
   const goals = getGoals(docs);
   const [filter, setFilter] = useState<'active' | 'done'>('active');
-  const today = todayKey();
+  const [flash, setFlash] = useState<{ id: string; name: string; k: number } | null>(null);
+  const [party, setParty] = useState<string | null>(null);
   const shown = goals
     .filter((g) => (filter === 'active' ? !g.doneAt : !!g.doneAt))
     .sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
-  const active = goals.filter((g) => !g.doneAt);
-  const avg = active.length ? active.reduce((a, g) => a + goalProgress(g), 0) / active.length : 0;
-  const bump = (id: string, delta: number, title: string) => {
+  const order = goals.filter((g) => !g.doneAt).map((g) => g.id);
+  const bump = (id: string, delta: number) => {
+    const before = goals.find((g) => g.id === id);
     const next = bumpGoal(goals, id, delta);
-    const was = goals.find((g) => g.id === id)?.doneAt;
+    const after = next.find((g) => g.id === id);
     setGoals(next);
-    if (!was && next.find((g) => g.id === id)?.doneAt) toast(`Objectif atteint : ${title} !`);
+    if (!before || !after) return;
+    // un camp franchi ou le sommet atteint
+    if (!before.doneAt && after.doneAt) setParty(id);
+    else {
+      const c0 = campOf(goalProgress(before));
+      const c1 = campOf(goalProgress(after));
+      if (c1 > c0) setFlash({ id, name: ['Camp de base', 'Camp 1', 'Camp 2', 'Camp 3'][c1], k: Date.now() });
+    }
   };
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [flash]);
+  const pick = (id: string) => {
+    setFilter('active');
+    window.setTimeout(() => document.getElementById(`goal-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  };
+  const partyGoal = party ? goals.find((g) => g.id === party) : null;
 
   return (
-    <div className="page" style={style('var(--c-goals)')}>
-      <PageHead id="goals" sub="Des objectifs mesurables, et l'avancée visible d'un coup d'œil.">
+    <div className="page gp" style={style('var(--c-goals)')}>
+      <MountainBackdrop />
+      <PageHead id="goals" sub="Chaque objectif est une ascension : grimpe camp après camp et plante ton drapeau au sommet.">
         <button type="button" className="btn primary" onClick={() => openSheet((c) => <GoalForm onClose={c} />)}>
-          <Plus /> Nouvel objectif
+          <Plus /> Nouvelle expédition
         </button>
       </PageHead>
-      <Kpis
-        items={[
-          { label: 'En cours', value: active.length },
-          { label: 'Atteints', value: goals.length - active.length },
-          { label: 'Avancement moyen', value: active.length ? pct(avg) : '–' },
-        ]}
-      />
+      <Ascent goals={goals} onPick={pick} />
+      <ExpedStats goals={goals} />
       <Segmented
         label="Filtrer les objectifs"
         value={filter}
         onChange={setFilter}
         options={[
-          { value: 'active', label: 'En cours' },
-          { value: 'done', label: 'Atteints' },
+          { value: 'active', label: 'En ascension' },
+          { value: 'done', label: 'Sommets conquis' },
         ]}
       />
       {shown.length ? (
         <div className="grid">
-          {shown.map((g) => {
-            const step = goalStep(g);
-            const left = g.deadline ? diffDays(today, g.deadline) : null;
-            return (
-              <article key={g.id} className={`card goal${g.doneAt ? ' won' : ''}`} style={{ '--gc': goalStyle(g.category).color } as CSSProperties}>
-                <div className="gtop">
-                  <span className="g-cat">
-                    <span className="gr-ico" aria-hidden="true">
-                      {(() => {
-                        const Icon = goalStyle(g.category).icon;
-                        return <Icon strokeWidth={2.3} />;
-                      })()}
-                    </span>
-                    {GOAL_CAT_LABEL[g.category]}
-                  </span>
-                  <button type="button" className="icon-btn" aria-label={`Modifier ${g.title}`} onClick={() => openSheet((c) => <GoalForm edit={g} onClose={c} />)}>
-                    <Pencil />
-                  </button>
-                </div>
-                <h3>{g.title}</h3>
-                <p className="stat">
-                  <b className="big">{num(g.current)}</b>
-                  <span className="muted">
-                    {' '}
-                    / {num(g.target)} {g.unit}
-                  </span>
-                </p>
-                <GoalTrail ratio={goalProgress(g)} color={goalStyle(g.category).color} done={!!g.doneAt} label={`${g.title} : ${num(g.current)} sur ${num(g.target)} ${g.unit}`} />
-                <div className="w-foot">
-                  <span className="muted small">
-                    {g.doneAt
-                      ? `Atteint le ${shortDate(g.doneAt)}`
-                      : left === null
-                        ? `${pct(goalProgress(g))} · sans échéance`
-                        : left >= 0
-                          ? `${pct(goalProgress(g))} · encore ${left} j`
-                          : `${pct(goalProgress(g))} · échéance passée`}
-                  </span>
-                  {!g.doneAt ? (
-                    <span className="btn-row tight">
-                      <button type="button" className="icon-btn" aria-label={`Retirer ${step}`} onClick={() => bump(g.id, -step, g.title)}>
-                        <Minus />
-                      </button>
-                      <button type="button" className="btn soft small" aria-label={`Ajouter ${step} ${g.unit}`} onClick={() => bump(g.id, step, g.title)}>
-                        +{num(step)}
-                      </button>
-                      <button type="button" className="icon-btn" aria-label={`Marquer ${g.title} comme atteint`} onClick={() => bump(g.id, g.target - g.current, g.title)}>
-                        <Check />
-                      </button>
-                    </span>
-                  ) : (
-                    <button type="button" className="btn ghost small" onClick={() => setGoals(goals.map((x) => (x.id === g.id ? { ...x, doneAt: undefined, current: Math.min(x.current, x.target - goalStep(x)) } : x)))}>
-                      Rouvrir
-                    </button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+          {shown.map((g) => (
+            <ExpedCard
+              key={g.id}
+              g={g}
+              n={order.indexOf(g.id) + 1}
+              onBump={(d) => bump(g.id, d)}
+              onEdit={() => openSheet((c) => <GoalForm edit={g} onClose={c} />)}
+              onReopen={() => setGoals(goals.map((x) => (x.id === g.id ? { ...x, doneAt: undefined, current: Math.min(x.current, x.target - goalStep(x)) } : x)))}
+              flash={flash && flash.id === g.id ? flash.name : null}
+            />
+          ))}
         </div>
       ) : (
         <Empty
           icon={Target}
           color="var(--c-goals)"
-          title={filter === 'active' ? 'Aucun objectif en cours' : 'Pas encore d’objectif atteint'}
+          title={filter === 'active' ? 'Aucune expédition en cours' : 'Pas encore de sommet conquis'}
           text="Ex. courir 10 km, lire 12 livres, épargner 3 000 €."
           action={
             <button type="button" className="btn soft" onClick={() => openSheet((c) => <GoalForm onClose={c} />)}>
-              <Plus /> Créer un objectif
+              <Plus /> Préparer une expédition
             </button>
           }
         />
       )}
+      {partyGoal ? <SummitParty g={partyGoal} onClose={() => setParty(null)} /> : null}
     </div>
   );
 }

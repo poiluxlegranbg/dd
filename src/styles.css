@@ -16232,3 +16232,524 @@ body:has(.page.jp) .topbar .brand {
   width: 16px;
   height: 16px;
 }
+
+/* ===================================================================
+   Objectifs : l'ascension du Mont Équilibre
+   =================================================================== */
+.page.gp > .page-head,
+.page.gp > .page-head .muted {
+  color: #fff;
+}
+.page.gp > .page-head .muted {
+  color: rgba(255, 255, 255, 0.88);
+}
+body:has(.page.gp) .topbar .brand {
+  color: #fff;
+}
+/* le ciel du lever du soleil */
+.mtb {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, #23336f 0%, #4b57a8 28%, #9d7fc4 52%, #f2a39a 72%, #ffd39a 88%, #ffe7b8 100%);
+}
+.backdrop > .mtb {
+  z-index: 1;
+}
+.mtb-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mtb-sun {
+  animation: mtb-sun 8s ease-in-out infinite alternate;
+}
+@keyframes mtb-sun {
+  to {
+    transform: translateY(-14px);
+    opacity: 0.85;
+  }
+}
+.mtb-far {
+  fill: #8a76b8;
+  opacity: 0.55;
+}
+.mtb-mid {
+  fill: #6a5a9e;
+  opacity: 0.6;
+}
+.mtb-near {
+  fill: #4b3f80;
+  opacity: 0.55;
+}
+.mtb-clouds path {
+  fill: #fff;
+  opacity: 0.55;
+  animation: ns-cloud 80s linear infinite;
+}
+.mtb-clouds .c2 {
+  opacity: 0.4;
+  animation-duration: 110s;
+  animation-delay: -50s;
+}
+.mtb-birds path {
+  fill: none;
+  stroke: #3a2f60;
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: mtb-bird 18s linear infinite;
+}
+@keyframes mtb-bird {
+  from {
+    transform: translate(-200px, 30px);
+  }
+  to {
+    transform: translate(900px, -60px);
+  }
+}
+
+/* le grand sentier */
+.asc {
+  position: relative;
+  margin: 0 -6px;
+}
+.asc-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 20px 30px rgba(30, 20, 70, 0.35));
+}
+.asc-shade {
+  fill: rgba(20, 15, 50, 0.28);
+}
+.asc-trail-bg {
+  fill: none;
+  stroke: rgba(40, 30, 80, 0.35);
+  stroke-width: 9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.asc-trail {
+  fill: none;
+  stroke: #ffe9b8;
+  stroke-width: 3.5;
+  stroke-dasharray: 2 9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  animation: asc-walk 3s linear infinite;
+}
+@keyframes asc-walk {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+.asc-tent {
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.asc-tent.t0 {
+  fill: #f47230;
+}
+.asc-tent.t1 {
+  fill: #2a86f0;
+}
+.asc-tent.t2 {
+  fill: #22a861;
+}
+.asc-tent.t3 {
+  fill: #f2a600;
+}
+.asc-tent-line {
+  stroke: rgba(0, 0, 0, 0.3);
+  stroke-width: 1.2;
+}
+.asc-camp-t {
+  fill: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(30, 20, 70, 0.55);
+  stroke-width: 3px;
+}
+.asc-summit-t {
+  fill: #fff;
+  font-size: 17px;
+  font-weight: 900;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(30, 20, 70, 0.6);
+  stroke-width: 4px;
+}
+.asc-pines path {
+  fill: #1f4a38;
+}
+.asc-c {
+  cursor: pointer;
+  outline: none;
+}
+.asc-c:focus-visible .clb-badge {
+  stroke: #fff;
+  stroke-width: 3;
+}
+.asc-empty {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: 86%;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #2a2350;
+  font-weight: 700;
+}
+/* l'alpiniste */
+.clb-shadow {
+  fill: rgba(0, 0, 0, 0.25);
+}
+.clb-body {
+  animation: clb-step 0.9s ease-in-out infinite alternate;
+}
+@keyframes clb-step {
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+.clb.cheer .clb-body {
+  animation: clb-jump 0.7s ease-in-out infinite alternate;
+}
+@keyframes clb-jump {
+  to {
+    transform: translateY(-4px);
+  }
+}
+.clb-leg,
+.clb-arm {
+  fill: none;
+  stroke: #2d2a4a;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.clb-arm {
+  stroke: #e9d6c4;
+  stroke-width: 2.6;
+}
+.clb-pack {
+  filter: brightness(0.75);
+}
+.clb-pole {
+  stroke: #6b5a40;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.clb-skin {
+  fill: #f1d9c4;
+}
+.clb-hat {
+  filter: brightness(1.1);
+}
+.clb-pom {
+  fill: #fff;
+}
+.clb-badge {
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 2;
+}
+.clb-n {
+  fill: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  text-anchor: middle;
+}
+/* drapeaux au sommet */
+.smf-pole {
+  stroke: #5a4a36;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.smf-cloth {
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: smf-wave 1.8s ease-in-out infinite alternate;
+}
+@keyframes smf-wave {
+  to {
+    transform: skewY(-6deg) scaleX(0.9);
+  }
+}
+
+/* les chiffres de l'expédition */
+.xs4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (min-width: 900px) {
+  .xs4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.xs4-t {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 14px 10px;
+  border-radius: 22px;
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 16px 28px -18px rgba(20, 10, 60, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.xs4-t > svg {
+  width: 30px;
+  height: 30px;
+}
+.xs4-t b {
+  font: 800 22px var(--display);
+  line-height: 1.1;
+}
+.xs4-t span {
+  font-size: 12.5px;
+  opacity: 0.9;
+  line-height: 1.25;
+}
+.xs4-t.t1 {
+  background: linear-gradient(160deg, #4b57a8, #7a6cd8);
+}
+.xs4-t.t2 {
+  background: linear-gradient(160deg, #e0517a, #f59a6a);
+}
+.xs4-t.t3 {
+  background: linear-gradient(160deg, #1f8ad0, #48c2c8);
+}
+.xs4-t.t4 {
+  background: linear-gradient(160deg, #2f8a5a, #7cc26a);
+}
+.xs4-alt {
+  position: relative;
+  width: 14px;
+  height: 30px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+.xs4-alt i {
+  position: absolute;
+  inset: auto 0 0;
+  border-radius: inherit;
+  background: #fff;
+}
+
+/* la fiche d'expédition */
+.card.xc {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  overflow: hidden;
+}
+.card.xc h3 {
+  margin: 0;
+}
+.mc {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 2px 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gc) 14%, #eef1ff), color-mix(in srgb, #ffd8a8 45%, #fff));
+}
+.mc-rock {
+  fill: #7b6fb0;
+}
+.mc-shade {
+  fill: rgba(20, 15, 50, 0.25);
+}
+.mc-snow {
+  fill: #fff;
+}
+.mc-trail {
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 3;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+}
+.mc-done {
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: all 0.6s var(--ease);
+}
+.mc-tent {
+  fill: rgba(255, 255, 255, 0.55);
+  stroke: #fff;
+  stroke-width: 1.2;
+}
+.mc-flag {
+  fill: rgba(255, 255, 255, 0.6);
+}
+.xc-alt {
+  margin: 0;
+}
+.xc-alt b {
+  font: 800 24px var(--display);
+  color: var(--gc);
+}
+.xc-camp,
+.xc-dl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.xc-camp svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--gc);
+}
+.xc-dl.soon {
+  color: #c77700;
+  font-weight: 700;
+}
+.xc-dl.late {
+  color: var(--bad);
+  font-weight: 700;
+}
+.xc-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.btn.xc-go {
+  flex: 1;
+  justify-content: center;
+  background: linear-gradient(120deg, var(--gc), color-mix(in srgb, var(--gc) 60%, #ffb347));
+  color: #fff;
+}
+.xc-flash {
+  position: absolute;
+  left: 50%;
+  top: 46px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: var(--gc);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 10px 20px -8px rgba(0, 0, 0, 0.4);
+  transform: translateX(-50%);
+  animation: xc-flash 2.6s var(--ease) both;
+}
+.xc-flash svg {
+  width: 16px;
+  height: 16px;
+}
+@keyframes xc-flash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.8);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+.card.xc.won .mc {
+  background: linear-gradient(180deg, #ffe9b8, #fff4dc);
+}
+
+/* le drapeau planté au sommet */
+.smp {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  background: linear-gradient(180deg, #2b3f8a, #9d7fc4 55%, #ffd39a);
+  color: #fff;
+  text-align: center;
+  animation: stage-in 0.4s var(--ease);
+}
+.smp-svg {
+  width: min(86vw, 420px);
+  height: auto;
+}
+.smp-sun {
+  fill: rgba(255, 236, 180, 0.6);
+}
+.smp-flag {
+  animation: smp-plant 1s var(--spring) 0.3s both;
+}
+@keyframes smp-plant {
+  from {
+    transform: translate(200px, 20px) scale(0.2);
+    opacity: 0;
+  }
+}
+.smp-confetti {
+  position: absolute;
+  left: 50%;
+  top: 35%;
+}
+.smp-eyebrow {
+  margin: 0;
+  padding: 5px 14px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 12.5px;
+}
+.smp-title {
+  margin: 0;
+  font: 800 30px var(--display);
+}
+.smp-sub {
+  max-width: 340px;
+  margin: 0 0 8px;
+  opacity: 0.9;
+}
+
+.asc-camp-t.alt {
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.92;
+}
+.asc-svg.narrow .asc-camp-t {
+  font-size: 19px;
+}
+.asc-svg.narrow .asc-camp-t.alt {
+  font-size: 16px;
+}
+.asc-svg.narrow .asc-summit-t {
+  font-size: 24px;
+}
+.page.gp .seg {
+  background: rgba(255, 255, 255, 0.78);
+}
