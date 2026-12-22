@@ -5,6 +5,7 @@
 // puis seules les coordonnées sont mises à jour (une boucle d'animation partagée, en pause hors écran).
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { MuscleId } from '../lib/types';
+import { SPRITES, spriteBox, spriteWeights } from './sprites';
 
 type P = [number, number];
 const R = Math.PI / 180;
@@ -1446,10 +1447,13 @@ export function Athlete({
 }) {
   const id = 'at' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const def = useMemo(() => build(anim), [anim]);
+  const sprite = SPRITES[anim];
+  const sbox = sprite ? spriteBox(sprite) : null;
   const front = useMemo(() => !!def.pose(0, 0).front, [def]);
   // cadrage : on coupe le vide au-dessus des exercices au sol
   const top = useMemo(() => {
     let min = 99;
+    if (sbox) return fit ? Math.max(-8, Math.min(40, Math.floor(sbox.y - 4))) : -10;
     for (let i = 0; i <= 8; i++) {
       const p = i / 8;
       const ps = def.pose(phaseT(def, p), p);
@@ -1459,7 +1463,7 @@ export function Athlete({
     }
     for (const sc of def.scene || []) min = Math.min(min, sc.k === 'wall' ? -8 : sc.k === 'chair' ? sc.y - 22 : sc.y);
     return fit ? Math.max(-8, Math.min(40, Math.floor(min - 10))) : -10;
-  }, [def, fit]);
+  }, [def, fit, sbox]);
   const vh = 98 - top;
   const refs = useRef<Refs>({});
   const root = useRef<SVGSVGElement>(null);
@@ -1475,17 +1479,22 @@ export function Athlete({
   }, []);
 
   useLayoutEffect(() => {
-    const draw = (now: number) => {
-      const p = (((now - start.current) / 1000 / cycle) % 1 + 1) % 1;
-      paint(refs.current, def.pose(phaseT(def, p), p));
+    // illustrations : on règle l'opacité de chaque image clé
+    const show = (p: number) => {
+      if (sprite) {
+        const w = spriteWeights(sprite.frames.length, phaseT(def, p), p < 0.5);
+        w.forEach((o, i) => refs.current['sp' + i]?.setAttribute('opacity', o.toFixed(3)));
+      } else paint(refs.current, def.pose(phaseT(def, p), p));
     };
+    const draw = (now: number) => show((((now - start.current) / 1000 / cycle) % 1 + 1) % 1);
     if (phase !== undefined) {
-      paint(refs.current, def.pose(phaseT(def, phase), phase));
+      show(phase);
       return;
     }
     // image fixe : position la plus parlante du mouvement
     if (reduced()) {
-      paint(refs.current, def.pose(def.timing === 'loop' ? 0.25 : 1, 0.25));
+      if (sprite) show(0.45);
+      else paint(refs.current, def.pose(def.timing === 'loop' ? 0.25 : 1, 0.25));
       return;
     }
     draw(performance.now());
@@ -1519,7 +1528,7 @@ export function Athlete({
       off();
       io?.disconnect();
     };
-  }, [def, cycle, paused, phase]);
+  }, [def, cycle, paused, phase, sprite]);
 
   const lim = `url(#${id}-lim)`;
   const hot = `url(#${id}-on)`;
@@ -1690,6 +1699,24 @@ export function Athlete({
         </linearGradient>
       </defs>
       <g transform={mirror ? 'translate(120 0) scale(-1 1)' : undefined}>
+      {sprite && sbox ? (
+        <g className="ath-sprite">
+          {sprite.frames.map((src, i) => (
+            <image
+              key={i}
+              ref={set('sp' + i)}
+              href={src}
+              x={sbox.x.toFixed(2)}
+              y={sbox.y.toFixed(2)}
+              width={sbox.w.toFixed(2)}
+              height={sbox.h.toFixed(2)}
+              opacity={i === 0 ? 1 : 0}
+              preserveAspectRatio="none"
+            />
+          ))}
+        </g>
+      ) : (
+      <>
       <ellipse ref={set('shadow')} className="a-shadow" cx={60} cy={G + 0.6} rx={17} ry={2.2} />
       {bare
         ? null
@@ -1725,6 +1752,8 @@ export function Athlete({
         </g>
       ) : null}
       {def.band ? <line ref={set('bandl')} className="ath-band" strokeWidth={1.6} /> : null}
+      </>
+      )}
       </g>
     </svg>
   );
@@ -1734,6 +1763,8 @@ export function Athlete({
  *  `dropped` : ses charges posées au sol pendant la récup. */
 export function GymGear({ anim, dropped = false }: { anim: string; dropped?: boolean }) {
   const def = useMemo(() => build(anim), [anim]);
+  // les illustrations ont leur propre tapis
+  const scene = (def.scene || []).filter((sc) => !(SPRITES[anim] && sc.k === 'mat'));
   const kinds = [def.props?.N, def.props?.F, def.props?.C].filter((k): k is Kind => !!k && k !== 'bottle');
   const floor: { k: Kind; at: P }[] = [];
   kinds.forEach((k, i) => {
@@ -1744,7 +1775,7 @@ export function GymGear({ anim, dropped = false }: { anim: string; dropped?: boo
   });
   return (
     <>
-      {(def.scene || []).map((sc, i) => (
+      {scene.map((sc, i) => (
         <SceneItem key={i} s={sc} />
       ))}
       {dropped
