@@ -1,17 +1,16 @@
 // L'onglet Musculation en images : jauges de la semaine, carte de chaleur du corps (et récupération),
-// rangs « à portée de main », quêtes de la semaine avec leur coffre, derniers records,
-// tonnage de la semaine et fond animé (disques et haltères qui flottent).
+// rangs « à portée de main », tonnage de la semaine et fond animé (disques et haltères qui flottent).
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Flame, Lock, Moon, Sparkles, Target, Trophy, Wand2 } from 'lucide-react';
+import { Moon, Sparkles, Target, Wand2 } from 'lucide-react';
 import { useApp } from '../app-context';
 import { Athlete } from './Athlete';
 import { Body } from './Body';
 import { RankBadge } from './GymBits';
 import { getDay, getProgram, trainingState, useDocs } from '../lib/data';
 import { getBW, RANK_INFO, rankIndex, sessionSeconds, stepOf } from '../lib/gym';
-import { perfText, progressOf, volumeOf, workoutsOf } from '../lib/progress';
-import { addDays, DOW_LETTERS, lastDays, shortDate, startOfWeek } from '../lib/date';
+import { progressOf, volumeOf, workoutsOf } from '../lib/progress';
+import { addDays, DOW_LETTERS, lastDays, startOfWeek } from '../lib/date';
 import { MUSCLE_LABEL, MUSCLES } from '../lib/labels';
 import type { Docs } from '../lib/store';
 import type { DateKey, MuscleId } from '../lib/types';
@@ -322,132 +321,6 @@ export function NearRanks() {
         </ul>
       ) : (
         <p className="muted small">Fais une séance guidée ou le test de niveau : ici apparaîtront les rangs que tu es sur le point de passer.</p>
-      )}
-    </section>
-  );
-}
-
-/* ---------- 4. Quêtes de la semaine ---------- */
-function Chest({ open }: { open: boolean }) {
-  return (
-    <svg viewBox="0 0 80 70" className={`qc${open ? ' open' : ''}`} aria-hidden="true">
-      <defs>
-        <linearGradient id="qc-wood" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#b8733c" />
-          <stop offset="1" stopColor="#7a4420" />
-        </linearGradient>
-        <radialGradient id="qc-glow">
-          <stop offset="0" stopColor="#fff3b0" />
-          <stop offset="1" stopColor="#ffb52e" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="40" cy="34" r="34" fill="url(#qc-glow)" className="qc-glow" />
-      <g className="qc-coins">
-        <circle cx="30" cy="34" r="5" />
-        <circle cx="42" cy="31" r="5" />
-        <circle cx="52" cy="35" r="4.5" />
-      </g>
-      <rect x="10" y="36" width="60" height="28" rx="4" fill="url(#qc-wood)" />
-      <rect x="10" y="44" width="60" height="4" className="qc-band" />
-      <rect x="18" y="36" width="5" height="28" className="qc-band" />
-      <rect x="57" y="36" width="5" height="28" className="qc-band" />
-      <g className="qc-lid">
-        <path d="M10,36 C10,20 70,20 70,36 Z" fill="url(#qc-wood)" />
-        <path d="M18,36 C18,25 23,24 23,24 L23,36 Z M57,24 C57,24 62,25 62,36 L57,36 Z" className="qc-band" />
-      </g>
-      <rect x="35" y="38" width="10" height="11" rx="2" className="qc-lock" />
-    </svg>
-  );
-}
-
-export function WeekQuests({ date }: { date: DateKey }) {
-  const { today } = useApp();
-  const docs = useDocs();
-  const w = weekData(docs, date, today);
-  const prog = progressOf(docs);
-  const target = Math.max(1, w.planned.length || 3);
-  // un record battu cette semaine ?
-  const record = Object.values(prog).some((st) => {
-    const perfs = st.perfs;
-    return perfs.some((p, i) => p.date >= w.start && i > 0 && perfs.slice(0, i).every((q) => (st.move.std ? q.value < p.value : rankIndex(q.rank) < rankIndex(p.rank) || (q.rank === p.rank && q.value < p.value))));
-  });
-  // le muscle le moins travaillé depuis 4 semaines
-  const weak = [...MUSCLES].sort((a, b) => (w.count.get(a) || 0) - (w.count.get(b) || 0))[0];
-  const weakDone = w.days.some((x) => x.state === 'done' && x.session?.muscles.includes(weak));
-  const quests = [
-    { id: 'n', icon: <Flame />, text: `Fais ${target} séance${target > 1 ? 's' : ''} cette semaine`, value: Math.min(1, w.done.length / target), label: `${w.done.length}/${target}` },
-    { id: 'r', icon: <Trophy />, text: 'Bats un de tes records', value: record ? 1 : 0, label: record ? 'fait' : 'à faire' },
-    { id: 'm', icon: <Target />, text: `Travaille : ${MUSCLE_LABEL[weak].toLowerCase()}`, value: weakDone ? 1 : 0, label: weakDone ? 'fait' : 'à faire' },
-  ];
-  const doneN = quests.filter((q) => q.value >= 1).length;
-  const all = doneN === quests.length;
-  return (
-    <section className={`card qs${all ? ' all' : ''}`}>
-      <div className="qs-head">
-        <h2 className="card-title">
-          <Sparkles aria-hidden="true" /> Quêtes de la semaine
-        </h2>
-        <span className="qs-chest">
-          <Chest open={all} />
-          <small>{all ? 'Coffre ouvert !' : `${doneN}/3`}</small>
-        </span>
-      </div>
-      <ul>
-        {quests.map((q, i) => (
-          <li key={q.id} className={q.value >= 1 ? 'ok' : ''} style={{ '--i': i } as CSSProperties}>
-            <span className="qs-ic">{q.value >= 1 ? <Check strokeWidth={3} /> : q.icon}</span>
-            <span className="qs-t">
-              <b>{q.text}</b>
-              <span className="xs-bar">
-                <i style={{ width: `${Math.max(3, Math.round(q.value * 100))}%` }} />
-              </span>
-            </span>
-            <small>{q.label}</small>
-          </li>
-        ))}
-      </ul>
-      {!all ? (
-        <p className="qs-foot">
-          <Lock aria-hidden="true" /> Réussis les 3 quêtes pour ouvrir le coffre.
-        </p>
-      ) : null}
-    </section>
-  );
-}
-
-/* ---------- 5. Derniers records ---------- */
-export function RecentRecords() {
-  const { today } = useApp();
-  const docs = useDocs();
-  const since = addDays(today, -21);
-  const recs = Object.values(progressOf(docs))
-    .filter((st) => st.record && st.record.date >= since && st.perfs.length > 1)
-    .sort((a, b) => b.record!.date.localeCompare(a.record!.date))
-    .slice(0, 4);
-  return (
-    <section className="card rr">
-      <h2 className="card-title">
-        <Trophy aria-hidden="true" /> Derniers records
-      </h2>
-      {recs.length ? (
-        <ul>
-          {recs.map((st, i) => (
-            <li key={st.move.id} style={{ '--rk': RANK_INFO[st.rank].color, '--i': i } as CSSProperties}>
-              <span className="rr-cup" aria-hidden="true">
-                <Trophy />
-              </span>
-              <span className="rr-t">
-                <b>{st.move.name}</b>
-                <small>
-                  {perfText(st.record!)} · {shortDate(st.record!.date)}
-                </small>
-              </span>
-              <RankBadge rank={st.rank} size="sm" />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted small">Pas encore de record ces trois dernières semaines : la prochaine séance sera la bonne !</p>
       )}
     </section>
   );

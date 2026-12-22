@@ -1,12 +1,11 @@
 // Page Musculation : séance du jour (à lancer), « Créer ma séance », agenda et bibliothèque de séances.
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CalendarDays, Check, Copy, Dumbbell, Moon, Pencil, Play, Plus, RotateCcw, Timer, Trash2, Wand2, X } from 'lucide-react';
 import { useApp } from '../app-context';
 import { Athlete } from '../components/Athlete';
 import { Body } from '../components/Body';
 import { Confetti } from '../components/Fun';
-import { GymScene } from '../components/GymScene';
-import { GymAmbient, GymKpis, MuscleHeat, NearRanks, RecentRecords, WeekQuests, WeekTonnage } from '../components/MuscuViz';
+import { GymAmbient, GymKpis, MuscleHeat, NearRanks, WeekTonnage } from '../components/MuscuViz';
 import { SessionBuilder } from '../components/Builder';
 import { MonthGrid, RankBadge } from '../components/GymBits';
 import { Runner } from '../components/Runner';
@@ -157,7 +156,6 @@ function TodayHero({ date }: { date: DateKey }) {
   const tr = trainingState(docs, date, today);
   const s = tr.session;
   const [i, setI] = useState(0);
-  const [t0] = useState(() => performance.now());
   const n = s?.exercises.length || 0;
   useEffect(() => {
     if (n < 2) return;
@@ -181,7 +179,7 @@ function TodayHero({ date }: { date: DateKey }) {
           </div>
         </div>
         <div className="gh-stage">
-          <GymScene session={{ id: 'repos', name: 'Repos', muscles: [], exercises: [] }} exIndex={0} mode="rest" mirror={false} anim="rest" tempo={3} t0={t0} paused={false} left={900} dur={900} elapsed={0} label="Jour de repos : le mannequin récupère" decor="maison" timerLabel="REPOS" timerText="Zzz" chrome={false} />
+          <Athlete anim="rest" size={240} />
         </div>
       </section>
     );
@@ -244,24 +242,9 @@ function TodayHero({ date }: { date: DateKey }) {
       <div className="gh-stage">
         {ex ? (
           <>
-            <GymScene
-              session={s}
-              exIndex={i % n}
-              mode="work"
-              mirror={false}
-              anim={done ? 'win' : tr.state === 'missed' ? 'rest' : animOf(ex, m)}
-              muscles={done ? [] : m?.muscles}
-              tempo={m?.tempo || 3}
-              t0={t0}
-              paused={false}
-              left={sessionSeconds(s)}
-              dur={sessionSeconds(s)}
-              elapsed={0}
-              label={done ? 'Séance faite : le mannequin fête ça' : `Démonstration : ${ex.name}`}
-              timerLabel={done ? 'BRAVO !' : tr.state === 'missed' ? 'MANQUÉE' : future ? 'PRÉVUE' : 'PRÊT ?'}
-              timerText={done ? `${day.training?.minutes || Math.round(sessionSeconds(s) / 60)} min` : `${Math.round(sessionSeconds(s) / 60)} min`}
-              chrome={false}
-            />
+            <span className="gh-fig" key={ex.id}>
+              <Athlete anim={done ? 'win' : animOf(ex, m)} muscles={m?.muscles} tempo={m?.tempo} size={260} label={`Démonstration : ${ex.name}`} />
+            </span>
             {done ? (
               <span className="gh-cf" aria-hidden="true">
                 <Confetti n={26} spread={2.2} />
@@ -286,6 +269,13 @@ function Agenda() {
   const [wide, setWide] = useState(false);
   const start = startOfWeek(today);
   const plan = (d: DateKey) => openSheet((c) => <DayPlan date={d} onClose={c} />);
+  // sur téléphone la semaine défile : on centre aujourd'hui
+  const weekRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const ol = weekRef.current;
+    const el = ol?.querySelector<HTMLElement>('.ag-day.today');
+    if (ol && el && ol.scrollWidth > ol.clientWidth) ol.scrollLeft = el.parentElement!.offsetLeft - (ol.clientWidth - el.clientWidth) / 2;
+  }, [wide]);
   const chip = (d: DateKey) => {
     const tr = trainingState(docs, d, today);
     const s = tr.session;
@@ -307,7 +297,7 @@ function Agenda() {
         </div>
       </div>
       {!wide ? (
-        <ol className="ag-week">
+        <ol className="ag-week" ref={weekRef}>
           {Array.from({ length: 7 }, (_, i) => {
             const d = addDays(start, i);
             const { s, state } = chip(d);
@@ -315,12 +305,14 @@ function Agenda() {
               <li key={d}>
                 <button type="button" className={`ag-day st-${state}${d === today ? ' today' : ''}`} style={{ '--sc': sessionColor(p, s?.id) } as CSSProperties} onClick={() => plan(d)} aria-label={`${longDate(d)} : ${s ? s.name : 'repos'}. Modifier`}>
                   <span className="ag-d">
-                    {DOW_LETTERS[i]} <b>{fromKey(d).getDate()}</b>
+                    <span className="ag-dl">{DOW_LETTERS[i]}</span>
+                    <span className="ag-ds">{DOW_SHORT[i]}</span> <b>{fromKey(d).getDate()}</b>
                   </span>
                   <span className="ag-fig">
-                    <Athlete anim={s ? (state === 'done' ? 'win' : animOf(s.exercises[0] || { id: '', name: '' })) : 'rest'} muscles={s?.muscles} phase={state === 'done' ? 0.25 : 0.45} size={70} />
+                    <Athlete anim={s ? (state === 'done' ? 'win' : animOf(s.exercises[0] || { id: '', name: '' })) : 'rest'} muscles={s?.muscles} phase={state === 'done' ? 0.25 : 0.45} size={96} />
                   </span>
                   <span className="ag-name">{s ? s.short || s.name : 'Repos'}</span>
+                  <span className="ag-pill">{state === 'done' ? 'Faite' : state === 'missed' ? 'Manquée' : state === 'todo' ? 'Aujourd’hui' : state === 'future' ? 'Prévue' : d === today ? 'Aujourd’hui' : 'Repos'}</span>
                   <span className="ag-st" aria-hidden="true">
                     {state === 'done' ? <Check strokeWidth={3.5} /> : state === 'missed' ? <X strokeWidth={3.5} /> : state === 'todo' ? <i /> : s ? null : <Moon />}
                   </span>
@@ -385,62 +377,166 @@ function Library() {
         ) : null}
       </div>
       {starter ? <p className="note">Séances d’exemple : lance-les, modifie-les ou crée les tiennes.</p> : null}
-      <div className="lib-grid">
-        {p.sessions.map((s) => {
-          const ranks = s.exercises.map((x) => rankOf(x)).filter(Boolean);
-          return (
-            <article key={s.id} className="lib-card" style={{ '--sc': sessionColor(p, s.id) } as CSSProperties}>
-              <div className="lc-art">
-                <span className="lc-spot" aria-hidden="true" />
-                <CycleAthlete s={s} />
-                <button type="button" className="lc-play" onClick={() => openRunner(openSheet, s, today)} aria-label={`Lancer ${s.name}`}>
-                  <Play />
-                </button>
-              </div>
-              <div className="lc-top">
-                <div className="lc-info">
-                  <h3>{s.name}</h3>
-                  <p className="lc-meta">
-                    <Timer aria-hidden="true" /> ≈ {durationText(sessionSeconds(s))} · {s.exercises.length} exercice{s.exercises.length > 1 ? 's' : ''}
-                  </p>
-                  <p className="lc-when">
-                    <CalendarDays aria-hidden="true" /> {whenText(p, s.id, today)}
-                  </p>
-                  {ranks.length ? (
-                    <span className="lc-ranks">
-                      {s.exercises.map((x) => {
-                        const r = rankOf(x);
-                        return r ? <RankBadge key={x.id} rank={r} size="sm" /> : null;
-                      })}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-              <p className="lc-ex">{s.exercises.map((x) => x.name).join(' · ') || 'Aucun exercice'}</p>
-              <div className="lc-actions">
-                <button type="button" className="btn ghost small" onClick={() => openBuilder(openSheet, { edit: s })}>
-                  <Pencil /> Modifier
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn tiny"
-                  aria-label={`Dupliquer ${s.name}`}
-                  onClick={() => setProgram({ ...p, sessions: [...p.sessions, { ...s, id: uid(), name: `${s.name} (copie)`, exercises: s.exercises.map((x) => ({ ...x, id: uid() })) }] })}
-                >
-                  <Copy />
-                </button>
-                <button type="button" className="icon-btn tiny" aria-label={`Supprimer ${s.name}`} onClick={() => del(s)}>
-                  <Trash2 />
-                </button>
-              </div>
-            </article>
-          );
-        })}
-        <button type="button" className="lib-new" onClick={() => openBuilder(openSheet)}>
-          <Plus /> Créer ma séance
-        </button>
+      <div className="bookcase">
+        <div className="books">
+          {p.sessions.map((s, i) => {
+            const color = sessionColor(p, s.id);
+            const when = whenText(p, s.id, today);
+            const copy = () => setProgram({ ...p, sessions: [...p.sessions, { ...s, id: uid(), name: `${s.name} (copie)`, exercises: s.exercises.map((x) => ({ ...x, id: uid() })) }] });
+            return (
+              <Book
+                key={s.id}
+                s={s}
+                color={color}
+                when={when}
+                i={i}
+                onOpen={() =>
+                  openSheet((c) => (
+                    <BookSheet
+                      s={s}
+                      color={color}
+                      when={when}
+                      onClose={c}
+                      onLaunch={() => {
+                        c();
+                        openRunner(openSheet, s, today);
+                      }}
+                      onEdit={() => {
+                        c();
+                        openBuilder(openSheet, { edit: s });
+                      }}
+                      onCopy={() => {
+                        copy();
+                        c();
+                      }}
+                      onDelete={() => {
+                        c();
+                        del(s);
+                      }}
+                    />
+                  ))
+                }
+              />
+            );
+          })}
+          <button type="button" className="book new" onClick={() => openBuilder(openSheet)} aria-label="Créer ma séance">
+            <span className="book-body">
+              <span className="book-spine" />
+              <span className="book-cover">
+                <Plus aria-hidden="true" />
+                <span className="book-title">Créer ma séance</span>
+              </span>
+              <span className="book-pages" />
+            </span>
+          </button>
+        </div>
       </div>
     </section>
+  );
+}
+
+/** Une séance rangée dans la bibliothèque : un livre relié, le mannequin en médaillon sur la couverture. */
+function Book({ s, color, when, i, onOpen }: { s: SessionPlan; color: string; when: string; i: number; onOpen: () => void }) {
+  const ex0 = s.exercises[0];
+  const m = ex0 ? moveOf(ex0) : undefined;
+  return (
+    <button type="button" className="book" style={{ '--sc': color, '--i': i } as CSSProperties} onClick={onOpen} aria-label={`${s.name} : ouvrir le livre`}>
+      <span className="book-body">
+        <span className="book-spine" />
+        <span className="book-cover">
+          <span className="book-band" />
+          <span className="book-title">{s.name}</span>
+          <span className="book-medal">
+            <Athlete anim={ex0 ? animOf(ex0, m) : 'stand'} muscles={s.muscles} tempo={m?.tempo} size={104} />
+          </span>
+          <span className="book-meta">
+            ≈ {durationText(sessionSeconds(s))} · {s.exercises.length} ex.
+          </span>
+          <span className="book-when">{when}</span>
+          <span className="book-band b" />
+        </span>
+        <span className="book-pages" />
+        <span className="book-ribbon" />
+      </span>
+    </button>
+  );
+}
+
+/** Le livre ouvert : le mannequin et les infos à gauche, le sommaire des exercices à droite. */
+function BookSheet({
+  s,
+  color,
+  when,
+  onClose,
+  onLaunch,
+  onEdit,
+  onCopy,
+  onDelete,
+}: {
+  s: SessionPlan;
+  color: string;
+  when: string;
+  onClose: () => void;
+  onLaunch: () => void;
+  onEdit: () => void;
+  onCopy: () => void;
+  onDelete: () => void;
+}) {
+  const sets = s.exercises.reduce((a, x) => a + setsOf(x), 0);
+  return (
+    <Sheet
+      title={s.name}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn ghost" onClick={onEdit}>
+            <Pencil /> Modifier
+          </button>
+          <button type="button" className="btn primary bk-go" onClick={onLaunch}>
+            <Play /> Lancer
+          </button>
+        </>
+      }
+    >
+      <div className="bk-open" style={{ '--sc': color } as CSSProperties}>
+        <div className="bk-page l">
+          <CycleAthlete s={s} />
+          <p className="bk-meta">
+            <Timer aria-hidden="true" /> ≈ {durationText(sessionSeconds(s))} · {s.exercises.length} exercices · {sets} séries
+          </p>
+          <p className="bk-when">
+            <CalendarDays aria-hidden="true" /> {when}
+          </p>
+        </div>
+        <div className="bk-page r">
+          <h4>Sommaire</h4>
+          <ol>
+            {s.exercises.map((x, j) => {
+              const r = rankOf(x);
+              return (
+                <li key={x.id}>
+                  <span className="bk-n">{j + 1}</span>
+                  <span className="bk-x">
+                    <b>{x.name}</b>
+                    <small>{exText(x)}</small>
+                  </span>
+                  {r ? <RankBadge rank={r} size="sm" /> : null}
+                </li>
+              );
+            })}
+            {s.exercises.length ? null : <li className="muted">Aucun exercice pour l’instant.</li>}
+          </ol>
+        </div>
+      </div>
+      <div className="bk-tools">
+        <button type="button" className="btn ghost small" onClick={onCopy}>
+          <Copy /> Dupliquer
+        </button>
+        <button type="button" className="btn ghost small" onClick={onDelete}>
+          <Trash2 /> Supprimer
+        </button>
+      </div>
+    </Sheet>
   );
 }
 
@@ -494,16 +590,10 @@ export function GymTab({ date }: { date: DateKey }) {
       <GymAmbient />
       <TodayHero date={date} />
       <GymKpis date={date} />
-      <div className="gym-duo">
-        <NearRanks />
-        <WeekQuests date={date} />
-      </div>
+      <NearRanks />
       <CreateCta />
       <Agenda />
-      <div className="gym-duo">
-        <WeekTonnage date={date} />
-        <RecentRecords />
-      </div>
+      <WeekTonnage date={date} />
       <MuscleHeat date={date} onCreate={() => openBuilder(openSheet)} />
       <Library />
     </>
