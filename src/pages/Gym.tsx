@@ -1,9 +1,12 @@
 // Page Musculation : séance du jour (à lancer), « Créer ma séance », agenda et bibliothèque de séances.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { CalendarDays, Check, Copy, Dumbbell, Pencil, Play, Plus, RotateCcw, Timer, Trash2, Wand2 } from 'lucide-react';
+import { CalendarDays, Check, Copy, Dumbbell, Moon, Pencil, Play, Plus, RotateCcw, Timer, Trash2, Wand2, X } from 'lucide-react';
 import { useApp } from '../app-context';
 import { Athlete } from '../components/Athlete';
 import { Body } from '../components/Body';
+import { Confetti } from '../components/Fun';
+import { GymScene } from '../components/GymScene';
+import { GymAmbient, GymKpis, MuscleHeat, NearRanks, RecentRecords, WeekQuests, WeekTonnage } from '../components/MuscuViz';
 import { SessionBuilder } from '../components/Builder';
 import { MonthGrid, RankBadge } from '../components/GymBits';
 import { Runner } from '../components/Runner';
@@ -154,6 +157,7 @@ function TodayHero({ date }: { date: DateKey }) {
   const tr = trainingState(docs, date, today);
   const s = tr.session;
   const [i, setI] = useState(0);
+  const [t0] = useState(() => performance.now());
   const n = s?.exercises.length || 0;
   useEffect(() => {
     if (n < 2) return;
@@ -177,7 +181,7 @@ function TodayHero({ date }: { date: DateKey }) {
           </div>
         </div>
         <div className="gh-stage">
-          <Athlete anim="rest" size={240} />
+          <GymScene session={{ id: 'repos', name: 'Repos', muscles: [], exercises: [] }} exIndex={0} mode="rest" mirror={false} anim="rest" tempo={3} t0={t0} paused={false} left={900} dur={900} elapsed={0} label="Jour de repos : le mannequin récupère" decor="maison" timerLabel="REPOS" timerText="Zzz" chrome={false} />
         </div>
       </section>
     );
@@ -240,9 +244,29 @@ function TodayHero({ date }: { date: DateKey }) {
       <div className="gh-stage">
         {ex ? (
           <>
-            <span className="gh-fig" key={ex.id}>
-              <Athlete anim={done ? 'win' : animOf(ex, m)} muscles={m?.muscles} tempo={m?.tempo} size={260} label={`Démonstration : ${ex.name}`} />
-            </span>
+            <GymScene
+              session={s}
+              exIndex={i % n}
+              mode="work"
+              mirror={false}
+              anim={done ? 'win' : tr.state === 'missed' ? 'rest' : animOf(ex, m)}
+              muscles={done ? [] : m?.muscles}
+              tempo={m?.tempo || 3}
+              t0={t0}
+              paused={false}
+              left={sessionSeconds(s)}
+              dur={sessionSeconds(s)}
+              elapsed={0}
+              label={done ? 'Séance faite : le mannequin fête ça' : `Démonstration : ${ex.name}`}
+              timerLabel={done ? 'BRAVO !' : tr.state === 'missed' ? 'MANQUÉE' : future ? 'PRÉVUE' : 'PRÊT ?'}
+              timerText={done ? `${day.training?.minutes || Math.round(sessionSeconds(s) / 60)} min` : `${Math.round(sessionSeconds(s) / 60)} min`}
+              chrome={false}
+            />
+            {done ? (
+              <span className="gh-cf" aria-hidden="true">
+                <Confetti n={26} spread={2.2} />
+              </span>
+            ) : null}
             <span className="gh-cap" key={'c' + ex.id}>
               {done ? 'Bravo !' : ex.name}
             </span>
@@ -298,7 +322,7 @@ function Agenda() {
                   </span>
                   <span className="ag-name">{s ? s.short || s.name : 'Repos'}</span>
                   <span className="ag-st" aria-hidden="true">
-                    {state === 'done' ? '✓' : state === 'missed' ? '✗' : state === 'todo' ? '●' : ''}
+                    {state === 'done' ? <Check strokeWidth={3.5} /> : state === 'missed' ? <X strokeWidth={3.5} /> : state === 'todo' ? <i /> : s ? null : <Moon />}
                   </span>
                 </button>
               </li>
@@ -366,8 +390,14 @@ function Library() {
           const ranks = s.exercises.map((x) => rankOf(x)).filter(Boolean);
           return (
             <article key={s.id} className="lib-card" style={{ '--sc': sessionColor(p, s.id) } as CSSProperties}>
+              <div className="lc-art">
+                <span className="lc-spot" aria-hidden="true" />
+                <CycleAthlete s={s} />
+                <button type="button" className="lc-play" onClick={() => openRunner(openSheet, s, today)} aria-label={`Lancer ${s.name}`}>
+                  <Play />
+                </button>
+              </div>
               <div className="lc-top">
-                <Body muscles={s.muscles} view="both" size={92} state="future" />
                 <div className="lc-info">
                   <h3>{s.name}</h3>
                   <p className="lc-meta">
@@ -388,9 +418,6 @@ function Library() {
               </div>
               <p className="lc-ex">{s.exercises.map((x) => x.name).join(' · ') || 'Aucun exercice'}</p>
               <div className="lc-actions">
-                <button type="button" className="btn soft small lc-go" onClick={() => openRunner(openSheet, s, today)}>
-                  <Play /> Lancer
-                </button>
                 <button type="button" className="btn ghost small" onClick={() => openBuilder(openSheet, { edit: s })}>
                   <Pencil /> Modifier
                 </button>
@@ -440,12 +467,44 @@ function CreateCta() {
   );
 }
 
+/** Le mannequin d'une carte de la bibliothèque enchaîne les exercices de la séance. */
+function CycleAthlete({ s }: { s: SessionPlan }) {
+  const [i, setI] = useState(0);
+  const n = s.exercises.length;
+  useEffect(() => {
+    if (n < 2) return;
+    const iv = window.setInterval(() => setI((x) => (x + 1) % n), 3800);
+    return () => window.clearInterval(iv);
+  }, [n]);
+  const ex = s.exercises[i % Math.max(1, n)];
+  if (!ex) return <Athlete anim="stand" size={180} />;
+  const m = moveOf(ex);
+  return (
+    <span className="lc-fig" key={ex.id}>
+      <Athlete anim={animOf(ex, m)} muscles={m?.muscles} tempo={m?.tempo} size={180} label={`Démonstration : ${ex.name}`} />
+      <small>{ex.name}</small>
+    </span>
+  );
+}
+
 export function GymTab({ date }: { date: DateKey }) {
+  const { openSheet } = useApp();
   return (
     <>
+      <GymAmbient />
       <TodayHero date={date} />
+      <GymKpis date={date} />
+      <div className="gym-duo">
+        <NearRanks />
+        <WeekQuests date={date} />
+      </div>
       <CreateCta />
       <Agenda />
+      <div className="gym-duo">
+        <WeekTonnage date={date} />
+        <RecentRecords />
+      </div>
+      <MuscleHeat date={date} onCreate={() => openBuilder(openSheet)} />
       <Library />
     </>
   );

@@ -14,7 +14,6 @@ import {
   getSettings,
   macroTotals,
   sleepOf,
-  trainingState,
   uid,
   updateDay,
   useDocs,
@@ -23,9 +22,9 @@ import {
 } from '../lib/data';
 import { addDays, DOW_LETTERS, lastDays, minToTime, relativeDay, shortDate, startOfWeek, timeToMin, weekday } from '../lib/date';
 import { hours, int, liters, num, parseNum } from '../lib/format';
-import { INTENSITY, MEAL_LABEL, MEAL_TYPES, MUSCLE_LABEL, MUSCLES, SLEEP_Q3, sleepQ3 } from '../lib/labels';
+import { INTENSITY, MEAL_LABEL, MEAL_TYPES, SLEEP_Q3, sleepQ3 } from '../lib/labels';
 import type { Docs } from '../lib/store';
-import type { DateKey, DayLog, MealType, MuscleId, SavedMeal } from '../lib/types';
+import type { DateKey, DayLog, MealType, SavedMeal } from '../lib/types';
 
 const style = (c: string) => ({ '--mc': c }) as CSSProperties;
 
@@ -44,22 +43,6 @@ export function SportPage() {
   const day = getDay(docs, date);
   const end = date > today ? today : date;
   const [tab, setTab] = useState<'muscu' | 'pantheon' | 'libre'>('muscu');
-
-  // assiduité : séances prévues passées (4 semaines) faites ou non
-  const past = lastDays(end, 28).map((k) => trainingState(docs, k, today));
-  const planned = past.filter((x) => x.state === 'done' || x.state === 'missed' || x.state === 'todo');
-  const doneN = past.filter((x) => x.state === 'done').length;
-  const weekDays = Array.from({ length: 7 }, (_, i) => trainingState(docs, addDays(startOfWeek(date), i), today));
-  const weekPlanned = weekDays.filter((x) => x.session).length;
-  const weekDone = weekDays.filter((x) => x.state === 'done').length;
-  const gymMinutes = Array.from({ length: 7 }, (_, i) => getDay(docs, addDays(startOfWeek(date), i)).training?.minutes || 0).reduce((a, b) => a + b, 0);
-
-  // muscles travaillés sur 4 semaines
-  const muscleCount = new Map<MuscleId, number>();
-  for (const x of past) if (x.state === 'done' && x.session) for (const m of x.session.muscles) muscleCount.set(m, (muscleCount.get(m) || 0) + 1);
-  const muscleTop = Math.max(1, ...muscleCount.values());
-  const worked = MUSCLES.filter((m) => muscleCount.get(m)).sort((a, b) => (muscleCount.get(b) || 0) - (muscleCount.get(a) || 0));
-  const forgotten = MUSCLES.filter((m) => !muscleCount.get(m));
 
   // activités libres
   const wk = weekSport(docs, date);
@@ -100,36 +83,7 @@ export function SportPage() {
 
       {tab === 'pantheon' ? <PantheonHall onClose={() => setTab('muscu')} /> : null}
       {tab === 'muscu' ? (
-        <>
-          <Kpis
-            items={[
-              { label: 'Cette semaine', value: `${weekDone} / ${weekPlanned}`, note: 'séances faites' },
-              { label: 'Assiduité 4 semaines', value: planned.length ? `${Math.round((doneN / planned.length) * 100)} %` : '–', note: `${doneN} sur ${planned.length}` },
-              { label: 'Temps de muscu', value: `${int(gymMinutes)} min`, note: 'cette semaine' },
-              { label: 'Muscles travaillés', value: `${worked.length} / ${MUSCLES.length}`, note: 'sur 4 semaines' },
-            ]}
-          />
-          <GymTab date={date} />
-          <section className="card">
-            <h2 className="card-title">Muscles · 4 semaines</h2>
-            {worked.length ? (
-              <ul className="hbars">
-                {worked.map((m) => (
-                  <li key={m} style={style('var(--c-sport)')}>
-                    <span>{MUSCLE_LABEL[m]}</span>
-                    <span className="hbar">
-                      <span style={{ width: `${((muscleCount.get(m) || 0) / muscleTop) * 100}%` }} />
-                    </span>
-                    <b>{muscleCount.get(m)}×</b>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted small">Fais tes séances pour voir les muscles travaillés.</p>
-            )}
-            {worked.length && forgotten.length ? <p className="muted small">Pas travaillés : {forgotten.map((m) => MUSCLE_LABEL[m].toLowerCase()).join(', ')}.</p> : null}
-          </section>
-        </>
+        <GymTab date={date} />
       ) : tab === 'libre' ? (
         <>
           <Kpis

@@ -457,6 +457,10 @@ export function GymScene({
   label,
   reps,
   full = false,
+  timerLabel: tLabel,
+  timerText: tText,
+  decor: decorOverride,
+  chrome = true,
 }: {
   session: SessionPlan;
   exIndex: number;
@@ -474,10 +478,14 @@ export function GymScene({
   label: string;
   reps?: boolean;
   full?: boolean; // la salle remplit tout l'écran (caméra qui suit le mannequin)
+  timerLabel?: string; // texte du minuteur mural imposé (carte de la séance du jour)
+  timerText?: string;
+  decor?: Decor; // décor imposé
+  chrome?: boolean; // bouton de décor dans la scène
 }) {
   const docs = useDocs();
   const pick = (gymDoc(docs) as GymDoc).decor;
-  const decor: Decor = pick && pick !== 'auto' ? pick : autoDecor(getProgram(docs).equipment);
+  const decor: Decor = decorOverride || (pick && pick !== 'auto' ? pick : autoDecor(getProgram(docs).equipment));
   const [sky] = useState(skyNow);
   const first = exIndex === 0 && mode === 'prep' && session.exercises.length > 0;
   const segs = useMemo(() => choreo(mode, Math.round(dur), first, anim, mirror), [mode, dur, first, anim, mirror]);
@@ -536,8 +544,8 @@ export function GymScene({
   };
   const D = DECORS.find((d) => d.id === decor) || DECORS[0];
 
-  const timerText = mode === 'work' && reps ? clock(elapsed) : clock(left);
-  const timerLabel = mode === 'work' ? (reps ? 'SÉRIE' : 'EFFORT') : mode === 'prep' ? 'PRÊT ?' : mode === 'side' ? 'AUTRE CÔTÉ' : 'RÉCUP';
+  const timerText = tText ?? (mode === 'work' && reps ? clock(elapsed) : clock(left));
+  const timerLabel = tLabel ?? (mode === 'work' ? (reps ? 'SÉRIE' : 'EFFORT') : mode === 'prep' ? 'PRÊT ?' : mode === 'side' ? 'AUTRE CÔTÉ' : 'RÉCUP');
   const progress = mode === 'work' && reps ? 1 : dur > 0 ? 1 - left / dur : 0;
   const working = mode === 'work';
   const startX = xAt(seg, elapsed);
@@ -596,7 +604,7 @@ export function GymScene({
         </g>
         </g>
       </svg>
-      {full ? null : (
+      {full || !chrome ? null : (
         <button type="button" className="gs-decor-btn" onClick={cycleDecor} aria-label={`Décor : ${D.label}. Changer de décor`}>
           <D.Icon aria-hidden="true" /> <span>{D.label}</span>
         </button>
