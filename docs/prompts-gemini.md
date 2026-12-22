@@ -112,3 +112,48 @@ Même personnage, même style. 4 images côte à côte : il fête une victoire (
 - Envoie les images directement dans la conversation, avec leur numéro (M1, M2…).
 - Je détoure le fond blanc, je découpe chaque pose et je les enchaîne au rythme des répétitions, puis je te montre le test animé à côté du mannequin actuel.
 - Si le résultat est bon, on fera ensuite le reste des exercices et des visuels de la même façon.
+
+---
+
+## P1 et P2 : le mannequin en pièces détachées (pantin articulé)
+
+Les planches d'images (M2 à M8) ne sont pas fluides : on les remplace par un **pantin découpé**. Gemini dessine le personnage en pièces séparées, et l'appli les fait bouger avec son squelette. C'est fluide, au rythme des répétitions, et un seul jeu de pièces sert pour tous les exercices.
+
+Joins la fiche du personnage à chaque prompt.
+
+### P1 : les pièces détachées
+
+```text
+Utilise l'image jointe comme référence exacte du personnage (même style, mêmes couleurs, même trait, même bandeau à rubans).
+
+Dessine ce personnage en PIÈCES DÉTACHÉES, comme un pantin articulé pour un jeu vidéo 2D (« cut-out animation »). Vue de PROFIL, tournée vers la droite. Les pièces sont posées séparément sur un fond blanc pur, bien espacées, sans jamais se toucher ni se chevaucher, toutes à la même échelle que le personnage de la fiche.
+
+Les pièces :
+1. la tête de profil avec le bandeau orange (sans les rubans) ;
+2. les deux rubans du bandeau, ensemble, à part ;
+3. le torse avec le cou, du cou jusqu'aux hanches, avec la ceinture et le haut du short ;
+4. le bras (de l'épaule au coude) avec l'épaule ;
+5. l'avant-bras (du coude au poignet), sans la main ;
+6. une main ouverte à plat, paume vers le sol (comme posée au sol pour une pompe) ;
+7. un poing fermé (comme pour tenir une barre) ;
+8. la cuisse (de la hanche au genou) avec la jambe du short ;
+9. la jambe (du genou à la cheville) avec le mollet ;
+10. le pied avec la basket, de profil.
+
+Règles très importantes :
+- chaque membre est dessiné TOUT DROIT et VERTICAL, l'articulation du haut en haut ;
+- les deux bouts de chaque membre sont ARRONDIS en demi-cercle à l'endroit des articulations (épaule, coude, poignet, hanche, genou, cheville), pour que les pièces puissent tourner en se chevauchant sans laisser de trou ;
+- la lumière vient du même côté sur toutes les pièces (en haut à gauche), avec des ombres douces ;
+- aucune ombre au sol, aucun texte, aucun numéro, aucune flèche.
+
+En bas de l'image, à droite, ajoute le personnage complet assemblé avec ces mêmes pièces, debout de profil, bras le long du corps, pour montrer comment elles s'emboîtent.
+```
+
+### P2 : les mêmes pièces, muscles allumés
+
+```text
+Reprends EXACTEMENT la même image de pièces détachées (mêmes pièces, même disposition, même échelle, même cadrage), mais cette fois avec les muscles qui brillent en orange vif (#f47230), comme quand ils travaillent : épaules, biceps et triceps sur le bras ; muscles de l'avant-bras ; pectoraux, abdos, obliques et dos sur le torse ; quadriceps et ischios sur la cuisse ; mollet sur la jambe.
+La tête, les rubans, les mains et le pied ne changent pas. Fond blanc pur, sans texte. Pas besoin du personnage assemblé.
+```
+
+Si les pièces se touchent ou sont trop petites, demande-les en deux images : « d'abord les pièces 1 à 5, puis les pièces 6 à 10, à la même échelle ».
