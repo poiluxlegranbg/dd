@@ -47,6 +47,7 @@ export interface Settings {
   widgets: WidgetPref[];
   waterScene?: 'lagon' | 'source'; // décor de la page Hydratation
   sleepScene?: 'etoiles' | 'ville'; // décor de la page Sommeil
+  projectScene?: 'ville' | 'espace'; // décor de la page Projets
   /** mode « Bonne nuit » : heure de coucher notée, en attente du réveil */
   sleepPending?: { bed: string; at: string };
 }

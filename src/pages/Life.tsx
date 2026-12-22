@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, FolderKanban, Pencil, Plus, Target, Trash2, TrendingUp, Wallet } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Hammer, HardHat, Pencil, Play, Plus, Rocket, Scissors, Target, Trash2, TrendingUp, Wallet } from 'lucide-react';
 import { useApp } from '../app-context';
 import { CapitalForm, GoalForm, ProjectForm, TxForm } from '../components/forms';
 import { LineChart } from '../components/LineChart';
@@ -23,14 +23,15 @@ import {
   uid,
   useDocs,
 } from '../lib/data';
-import { addMonths, daysInMonth, diffDays, monthLabel, monthOf, relativeDay, shortDate, todayKey } from '../lib/date';
+import { addMonths, daysInMonth, monthLabel, monthOf, relativeDay, shortDate, todayKey } from '../lib/date';
 import { compactMoney, money } from '../lib/format';
-import { PROJECT_STATUS, PROJECT_STATUS_LABEL } from '../lib/labels';
-import type { Project, ProjectStatus, Transaction } from '../lib/types';
+import { PROJECT_STATUS } from '../lib/labels';
+import type { Project, ProjectStatus, Task, Transaction } from '../lib/types';
 import { capitalPoints } from '../widgets/Widgets';
 import { bumpGoal, goalStep } from '../components/GoalViz';
-import { Ascent, campOf, ExpedCard, ExpedStats, MountainBackdrop, SummitParty, useDayPhase } from '../components/MountainViz';
-import { projectColor, ProjectRing, TaskBlocks } from '../components/ProjectViz';
+import { Ascent, campOf, ExpedCard, ExpedStats, MountainBackdrop, SummitParty, useDayPhase, WeatherGlyph } from '../components/MountainViz';
+import { NextTask, projectColor, ProjectRing } from '../components/ProjectViz';
+import { BuildParty, BuildScenePicker, buildSceneOf, BuildStats, countdown, DISTRICT, ProjectArt, ProjectBackdrop, ProjectStage, sitePace, STATUS_TAG, TodayTask, unitsOf, useBump, type BuildScene } from '../components/BuildViz';
 import { catColor, catIcon } from '../lib/icons';
 import { DayLibrary, LibraryBackdrop, Lectern } from '../components/JournalViz';
 
@@ -311,50 +312,90 @@ export function MoneyPage() {
 }
 
 /* ================= Projets ================= */
-function ProjectCard({ p, projects }: { p: Project; projects: Project[] }) {
+function ProjectCard({ p, projects, scene, onFinish }: { p: Project; projects: Project[]; scene: BuildScene; onFinish: (p: Project) => void }) {
   const { openSheet, undoable } = useApp();
   const [text, setText] = useState('');
   const save = (next: Project) => setProjects(projects.map((x) => (x.id === p.id ? next : x)));
+  const color = projectColor(p, projects);
   const ratio = projectProgress(p);
   const today = todayKey();
-  const left = p.deadline ? diffDays(today, p.deadline) : null;
+  const v = scene === 'ville';
+  const done = p.tasks.filter((t) => t.done).length;
+  const bump = useBump(done);
+  const { n, built } = unitsOf(p);
+  const next = p.status !== 'done' ? p.tasks.find((t) => !t.done) : undefined;
+  const cd = countdown(p, scene, today);
+  const pace = sitePace(p, scene, today);
+  const toggle = (id: string) => save({ ...p, tasks: p.tasks.map((x) => (x.id === id ? { ...x, done: !x.done, doneAt: !x.done ? today : undefined } : x)) });
   return (
-    <article className="card project" style={{ '--pc': projectColor(p, projects) } as CSSProperties}>
+    <article id={`project-${p.id}`} className={`card bc st-${p.status} s-${scene}`} style={{ '--pc': color } as CSSProperties}>
       <div className="gtop">
-        <span className={`tag st-${p.status}`}>{PROJECT_STATUS_LABEL[p.status]}</span>
+        <span className={`tag st-${p.status}`}>{STATUS_TAG[scene][p.status]}</span>
         <button type="button" className="icon-btn" aria-label={`Modifier ${p.name}`} onClick={() => openSheet((c) => <ProjectForm edit={p} onClose={c} />)}>
           <Pencil />
         </button>
       </div>
       <h3>{p.name}</h3>
       {p.description ? <p className="muted small">{p.description}</p> : null}
-      <div className="pj-top" role="group" aria-label={`Avancement de ${p.name} : ${Math.round(ratio * 100)} %`}>
-        <ProjectRing ratio={ratio} color={projectColor(p, projects)} size={60} />
-        <div className="pj-txt">
-          <TaskBlocks tasks={p.tasks} max={24} />
-          <small>
-            {(() => {
-              const n = p.tasks.filter((t) => t.done).length;
-              return p.tasks.length ? `${n} tâche${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''} sur ${p.tasks.length}` : 'Pas encore de tâche';
-            })()}
-          </small>
+      <div className="bc-top">
+        <ProjectArt p={p} scene={scene} color={color} bump={bump} />
+        <div className="bc-info" role="group" aria-label={`Avancement de ${p.name} : ${Math.round(ratio * 100)} %`}>
+          <div className="bc-ring">
+            <ProjectRing ratio={ratio} color={color} size={58} />
+            <p>
+              <b>{v ? `${built} étage${built > 1 ? 's' : ''}` : `${built} pièce${built > 1 ? 's' : ''}`}</b> sur {n}
+              <small>{p.tasks.length ? `${done} tâche${done > 1 ? 's' : ''} faite${done > 1 ? 's' : ''} sur ${p.tasks.length}` : 'Pas encore de tâche'}</small>
+            </p>
+          </div>
+          {p.status === 'active' && p.tasks.length ? (
+            <p className={`xc-w w-${pace.w}`}>
+              <svg viewBox="-14 -14 28 28" aria-hidden="true">
+                <WeatherGlyph w={pace.w} />
+              </svg>
+              {pace.text}
+            </p>
+          ) : null}
+          {cd ? (
+            <p className={`bc-dl${cd.left < 0 ? ' late' : cd.left <= 7 ? ' soon' : ''}`}>
+              <CalendarDays aria-hidden="true" /> {cd.text}
+            </p>
+          ) : p.deadline ? (
+            <p className="bc-dl">
+              <CalendarDays aria-hidden="true" /> {shortDate(p.deadline)}
+            </p>
+          ) : null}
         </div>
       </div>
-      {p.deadline ? (
-        <p className="muted small deadline">
-          <CalendarDays aria-hidden="true" /> {shortDate(p.deadline)}
-          {left !== null && p.status !== 'done' ? (left >= 0 ? ` · J-${left}` : ' · en retard') : ''}
+      {bump ? (
+        <p className="xc-flash bc-flash" key={bump} style={{ '--gc': color } as CSSProperties}>
+          {v ? <Hammer aria-hidden="true" /> : <Rocket aria-hidden="true" />} {v ? `Étage ${built} posé !` : `Pièce ${built} assemblée !`}
         </p>
       ) : null}
-      <ul className="tasks">
+      {p.status === 'idea' ? (
+        <button type="button" className="btn soft bc-st" onClick={() => save({ ...p, status: 'active' })}>
+          {v ? <HardHat aria-hidden="true" /> : <Rocket aria-hidden="true" />} {v ? 'Ouvrir le chantier' : 'Installer sur le pas de tir'}
+        </button>
+      ) : p.status === 'paused' ? (
+        <button type="button" className="btn soft bc-st" onClick={() => save({ ...p, status: 'active' })}>
+          <Play aria-hidden="true" /> {v ? 'Reprendre le chantier' : 'Reprendre le compte à rebours'}
+        </button>
+      ) : null}
+      {next && p.status !== 'idea' ? (
+        <div className="bc-next">
+          <small>{v ? 'Prochaine brique' : 'Prochaine pièce'}</small>
+          <NextTask key={next.id} task={next} color={color} onDone={() => toggle(next.id)} />
+        </div>
+      ) : null}
+      {p.status !== 'done' && p.tasks.length && !next ? (
+        <button type="button" className="btn primary bc-finish" onClick={() => onFinish(p)}>
+          {v ? <Scissors aria-hidden="true" /> : <Rocket aria-hidden="true" />} {v ? 'Couper le ruban' : 'Lancer la fusée !'}
+        </button>
+      ) : null}
+      <ul className="tasks bc-tasks">
         {p.tasks.map((t) => (
           <li key={t.id} className={t.done ? 'done' : ''}>
             <label>
-              <input
-                type="checkbox"
-                checked={t.done}
-                onChange={() => save({ ...p, tasks: p.tasks.map((x) => (x.id === t.id ? { ...x, done: !x.done, doneAt: !x.done ? today : undefined } : x)) })}
-              />
+              <input type="checkbox" checked={t.done} onChange={() => toggle(t.id)} />
               <span>{t.text}</span>
             </label>
             <button
@@ -380,7 +421,7 @@ function ProjectCard({ p, projects }: { p: Project; projects: Project[] }) {
         <label className="sr" htmlFor={`task-${p.id}`}>
           Nouvelle tâche pour {p.name}
         </label>
-        <input id={`task-${p.id}`} placeholder="Nouvelle tâche" value={text} onChange={(e) => setText(e.target.value)} />
+        <input id={`task-${p.id}`} placeholder={v ? 'Nouvelle brique (tâche)' : 'Nouvelle pièce (tâche)'} value={text} onChange={(e) => setText(e.target.value)} />
         <button type="submit" className="btn soft" aria-label="Ajouter la tâche">
           <Plus />
         </button>
@@ -393,54 +434,76 @@ export function ProjectsPage() {
   const { openSheet } = useApp();
   const docs = useDocs();
   const projects = getProjects(docs);
+  const scene = buildSceneOf(getSettings(docs).projectScene);
+  const phase = useDayPhase();
   const [filter, setFilter] = useState<ProjectStatus | 'all'>('active');
+  const [party, setParty] = useState<string | null>(null);
   const shown = projects.filter((p) => filter === 'all' || p.status === filter);
-  const openTasks = projects.filter((p) => p.status === 'active').reduce((a, p) => a + p.tasks.filter((t) => !t.done).length, 0);
-  const doneWeek = projects.reduce((a, p) => a + p.tasks.filter((t) => t.doneAt && diffDays(t.doneAt, todayKey()) < 7).length, 0);
+  const colorOf = (p: Project) => projectColor(p, projects);
+  const v = scene === 'ville';
+  const pick = (id: string) => {
+    const p = projects.find((x) => x.id === id);
+    if (p && filter !== 'all' && filter !== p.status) setFilter(p.status);
+    window.setTimeout(() => {
+      const el = document.getElementById(`project-${id}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('hl');
+      void el.offsetWidth;
+      el.classList.add('hl');
+    }, 60);
+  };
+  const finish = (p: Project) => {
+    setProjects(projects.map((x) => (x.id === p.id ? { ...x, status: 'done' } : x)));
+    setParty(p.id);
+  };
+  const doTask = (p: Project, t: Task) =>
+    setProjects(projects.map((x) => (x.id === p.id ? { ...x, tasks: x.tasks.map((y) => (y.id === t.id ? { ...y, done: true, doneAt: todayKey() } : y)) } : x)));
+  const partyP = party ? projects.find((p) => p.id === party) : null;
+  const add = () => openSheet((c) => <ProjectForm onClose={c} />);
   return (
-    <div className="page" style={style('var(--c-projects)')}>
-      <PageHead id="projects" sub="Découpe tes projets en tâches simples et coche au fur et à mesure.">
-        <button type="button" className="btn primary" onClick={() => openSheet((c) => <ProjectForm onClose={c} />)}>
-          <Plus /> Nouveau projet
+    <div className={`page pp sc-${scene} t-${phase}`} style={style('var(--c-projects)')}>
+      <ProjectBackdrop scene={scene} phase={phase} />
+      <PageHead id="projects" sub={v ? 'Chaque projet est un bâtiment : chaque tâche cochée ajoute un étage à ta ville.' : 'Chaque projet est une fusée : chaque tâche cochée ajoute une pièce, jusqu’au décollage.'}>
+        <button type="button" className="btn primary" onClick={add}>
+          <Plus /> {v ? 'Nouveau chantier' : 'Nouvelle fusée'}
         </button>
       </PageHead>
-      <Kpis
-        items={[
-          { label: 'Projets en cours', value: projects.filter((p) => p.status === 'active').length },
-          { label: 'Tâches à faire', value: openTasks },
-          { label: 'Tâches faites (7 j)', value: doneWeek },
-        ]}
-      />
+      <BuildScenePicker scene={scene} />
+      <ProjectStage projects={projects} scene={scene} colorOf={colorOf} onPick={pick} />
+      <BuildStats projects={projects} scene={scene} />
+      <TodayTask projects={projects} scene={scene} colorOf={colorOf} onDone={doTask} />
       <div className="scroll">
         <Segmented
-          label="Filtrer par statut"
+          label="Filtrer par quartier"
           value={filter}
           onChange={setFilter}
-          options={[...PROJECT_STATUS, { value: 'all' as const, label: 'Tous' }].map((o) => ({
-            ...o,
-            label: `${o.label} (${o.value === 'all' ? projects.length : projects.filter((p) => p.status === o.value).length})`,
+          options={[...PROJECT_STATUS.map((o) => o.value), 'all' as const].map((value) => ({
+            value,
+            label: `${DISTRICT[scene][value]} (${value === 'all' ? projects.length : projects.filter((p) => p.status === value).length})`,
           }))}
         />
       </div>
       {shown.length ? (
         <div className="grid">
           {shown.map((p) => (
-            <ProjectCard key={p.id} p={p} projects={projects} />
+            <ProjectCard key={p.id} p={p} projects={projects} scene={scene} onFinish={finish} />
           ))}
         </div>
       ) : (
         <Empty
-          icon={FolderKanban}
+          icon={v ? HardHat : Rocket}
           color="var(--c-projects)"
-          title="Aucun projet ici"
+          title={v ? 'Aucun bâtiment dans ce quartier' : 'Rien dans cette zone de la base'}
           text="Un voyage, un déménagement, un side-project, un potager…"
           action={
-            <button type="button" className="btn soft" onClick={() => openSheet((c) => <ProjectForm onClose={c} />)}>
-              <Plus /> Créer un projet
+            <button type="button" className="btn soft" onClick={add}>
+              <Plus /> {v ? 'Ouvrir un chantier' : 'Construire une fusée'}
             </button>
           }
         />
       )}
+      {partyP ? <BuildParty p={partyP} scene={scene} color={colorOf(partyP)} onClose={() => setParty(null)} /> : null}
     </div>
   );
 }

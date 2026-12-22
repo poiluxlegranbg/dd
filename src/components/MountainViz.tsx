@@ -62,7 +62,7 @@ export function paceOf(g: Goal, today: string = todayKey()) {
 }
 
 /** Petit pictogramme météo (soleil, nuage, orage), centré sur (0, 0). */
-function WeatherGlyph({ w, s = 1 }: { w: Weather; s?: number }) {
+export function WeatherGlyph({ w, s = 1 }: { w: Weather; s?: number }) {
   return (
     <g className={`wgl w-${w}`} transform={`scale(${s})`}>
       {w === 'soleil' ? (
