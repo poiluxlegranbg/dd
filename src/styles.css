@@ -16753,3 +16753,394 @@ body:has(.page.gp) .topbar .brand {
 .page.gp .seg {
   background: rgba(255, 255, 255, 0.78);
 }
+
+/* --- le ciel suit l'heure --- */
+.mtb.t-jour {
+  background: linear-gradient(180deg, #2f6fd6 0%, #58a0ec 35%, #9fd0f5 65%, #d8f0ff 88%, #eef8ff 100%);
+}
+.mtb.t-couchant {
+  background: linear-gradient(180deg, #2a2466 0%, #6a3f9a 30%, #d0587a 55%, #ff8a5a 75%, #ffc46a 92%, #ffe0a0 100%);
+}
+.mtb.t-nuit {
+  background: linear-gradient(180deg, #050a24 0%, #0f1a48 40%, #241d5e 75%, #3a2a6e 100%);
+}
+.mtb-stars circle {
+  fill: #fff;
+  opacity: 0;
+  transition: opacity 2s;
+}
+.mtb.t-nuit .mtb-stars circle {
+  opacity: 0.9;
+  animation: ns-twinkle 4s ease-in-out infinite;
+}
+.mtb.t-aube .mtb-stars circle {
+  opacity: 0.25;
+}
+.mtb-moon {
+  opacity: 0;
+  transition: opacity 2s;
+}
+.mtb.t-nuit .mtb-moon {
+  opacity: 1;
+}
+.mtb-moon-glow {
+  fill: rgba(255, 240, 200, 0.12);
+}
+.mtb-moon-disc {
+  fill: #fff3c8;
+  filter: drop-shadow(0 0 14px rgba(255, 236, 170, 0.8));
+}
+.mtb.t-jour .mtb-sun {
+  transform: translate(-30px, -170px) scale(0.85);
+}
+.mtb.t-couchant .mtb-sun {
+  transform: translate(120px, -40px);
+}
+.mtb.t-nuit .mtb-sun {
+  opacity: 0;
+}
+.mtb-sun {
+  transition: transform 3s var(--ease), opacity 2s;
+  animation: none;
+}
+.mtb.t-jour .mtb-far {
+  fill: #7d9ad8;
+}
+.mtb.t-jour .mtb-mid {
+  fill: #5e7cc4;
+}
+.mtb.t-jour .mtb-near {
+  fill: #4a64a8;
+}
+.mtb.t-nuit .mtb-far,
+.mtb.t-nuit .mtb-mid,
+.mtb.t-nuit .mtb-near {
+  fill: #1a1850;
+}
+.mtb.t-nuit .mtb-birds,
+.mtb.t-nuit .mtb-clouds {
+  opacity: 0.25;
+}
+/* la montagne s'assombrit la nuit, les lanternes et le feu brillent davantage */
+.page.gp.t-nuit .asc-svg {
+  filter: brightness(0.72) saturate(0.85) drop-shadow(0 20px 30px rgba(0, 0, 0, 0.5));
+}
+.page.gp.t-couchant .asc-svg {
+  filter: saturate(1.1) sepia(0.12) drop-shadow(0 20px 30px rgba(60, 20, 60, 0.4));
+}
+
+/* --- la montagne vivante --- */
+.asc-snowfall circle {
+  fill: #fff;
+  opacity: 0;
+  animation: asc-snow 5s linear infinite;
+}
+@keyframes asc-snow {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-60px, 170px);
+    opacity: 0;
+  }
+}
+.asc-clouds path {
+  fill: #fff;
+  opacity: 0.55;
+  animation: asc-cloud 60s linear infinite;
+}
+.asc-clouds .c2 {
+  opacity: 0.4;
+  animation-duration: 85s;
+  animation-delay: -40s;
+}
+@keyframes asc-cloud {
+  from {
+    transform: translateX(-260px);
+  }
+  to {
+    transform: translateX(1100px);
+  }
+}
+.asc-eagle path {
+  fill: #2a2048;
+}
+.asc-lantern {
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+.asc-camp.lit .asc-lantern {
+  opacity: 0.85;
+  animation: lbw-flicker 2.4s ease-in-out infinite alternate;
+}
+.page.gp.t-nuit .asc-camp.lit .asc-lantern,
+.page.gp.t-couchant .asc-camp.lit .asc-lantern {
+  opacity: 1;
+}
+.asc-log {
+  stroke: #6b3f1f;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.asc-fire {
+  fill: #ffb347;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: jl-flame 0.7s ease-in-out infinite alternate;
+}
+.asc-smoke {
+  fill: rgba(255, 255, 255, 0.5);
+  animation: asc-smoke 3.6s ease-out infinite;
+}
+.asc-smoke.s2 {
+  animation-delay: -1.8s;
+}
+@keyframes asc-smoke {
+  0% {
+    transform: translate(0, 8px) scale(0.5);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(10px, -34px) scale(1.8);
+    opacity: 0;
+  }
+}
+.asc-c {
+  transition: transform 1s var(--ease);
+}
+.asc-c.sel .clb-badge {
+  stroke: #fff;
+  stroke-width: 3.5;
+}
+/* météo des expéditions */
+.wgl-ray {
+  stroke: #ffc93c;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.wgl-sun {
+  fill: #ffd84a;
+  stroke: #ffb020;
+  stroke-width: 1;
+}
+.wgl-cloud {
+  fill: #fff;
+  stroke: #c9cfe6;
+  stroke-width: 1;
+}
+.w-tempete .wgl-cloud {
+  fill: #8a8eaa;
+  stroke: #6b6f8a;
+}
+.wgl-bolt {
+  fill: #ffd84a;
+}
+.w-soleil .wgl-ray {
+  transform-origin: 0 0;
+}
+.wgl.w-soleil {
+  animation: none;
+}
+/* la bulle d'un alpiniste */
+.asc-bub {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 3px;
+  width: min(250px, 70vw);
+  padding: 12px 14px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #241d4a;
+  box-shadow: 0 16px 30px -12px rgba(20, 10, 60, 0.6);
+  transform: translate(-50%, -118%);
+  border-top: 4px solid var(--gc);
+}
+.asc-bub b {
+  padding-right: 22px;
+  font-size: 15px;
+}
+.asc-bub span {
+  font-size: 12.5px;
+  color: #4a4470;
+}
+.asc-bub-w {
+  font-weight: 700;
+}
+.asc-bub-w.w-soleil {
+  color: #b07800 !important;
+}
+.asc-bub-w.w-tempete {
+  color: #c43a3a !important;
+}
+.asc-bub-x {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #6b6590;
+  cursor: pointer;
+}
+.asc-bub-x svg {
+  width: 16px;
+  height: 16px;
+}
+.btn.asc-bub-go {
+  justify-self: start;
+  margin-top: 4px;
+  background: var(--gc);
+  color: #fff;
+}
+/* la fiche : météo et altitude gagnée */
+.xc-w {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.xc-w svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.xc-w.w-soleil {
+  background: color-mix(in srgb, #ffc93c 18%, transparent);
+  color: #8a5a00;
+}
+.xc-w.w-nuages {
+  background: color-mix(in srgb, #8a9ac8 18%, transparent);
+  color: #3f4a78;
+}
+.xc-w.w-tempete {
+  background: color-mix(in srgb, #ef4b3b 14%, transparent);
+  color: #b0302a;
+}
+.xc-alt {
+  position: relative;
+}
+.xc-gain {
+  position: absolute;
+  left: 0;
+  top: -30px;
+  z-index: 2;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: var(--gc);
+  color: #fff;
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.5);
+  font: 800 15px var(--display);
+  pointer-events: none;
+  animation: xc-gain 1.5s var(--ease) both;
+}
+@keyframes xc-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px);
+  }
+}
+.mc-walker {
+  transition: transform 0.9s var(--ease);
+}
+.mc-done {
+  transition: stroke-dashoffset 0.9s var(--ease);
+}
+/* l'altitude cumulée */
+.card.alad {
+  display: grid;
+  gap: 8px;
+  align-items: center;
+}
+@media (min-width: 800px) {
+  .card.alad {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+}
+.alad .card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.alad-big {
+  margin: 2px 0 0;
+  font: 800 34px var(--display);
+  color: var(--c-goals);
+}
+.alad-sub {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.alad-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.alad-p path:first-child {
+  fill: color-mix(in srgb, #8c7fb8 45%, transparent);
+}
+.alad-p.on path:first-child {
+  fill: #7b6fb0;
+}
+.alad-snow {
+  fill: #fff;
+}
+.alad-n {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.alad-p.on .alad-n {
+  fill: var(--ink);
+}
+.alad-you {
+  stroke: var(--c-goals);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.alad-yt {
+  fill: var(--c-goals);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.clb-hit {
+  fill: transparent;
+}
+
+.mtb-moon.ns-m-land {
+  display: none;
+}
+@media (orientation: landscape) {
+  .mtb-moon.ns-m-port {
+    display: none;
+  }
+  .mtb-moon.ns-m-land {
+    display: inline;
+  }
+}

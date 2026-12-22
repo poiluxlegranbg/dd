@@ -29,7 +29,7 @@ import { PROJECT_STATUS, PROJECT_STATUS_LABEL } from '../lib/labels';
 import type { Project, ProjectStatus, Transaction } from '../lib/types';
 import { capitalPoints } from '../widgets/Widgets';
 import { bumpGoal, goalStep } from '../components/GoalViz';
-import { Ascent, campOf, ExpedCard, ExpedStats, MountainBackdrop, SummitParty } from '../components/MountainViz';
+import { AltitudeLadder, Ascent, campOf, ExpedCard, ExpedStats, MountainBackdrop, SummitParty, useDayPhase } from '../components/MountainViz';
 import { projectColor, ProjectRing, TaskBlocks } from '../components/ProjectViz';
 import { catColor, catIcon } from '../lib/icons';
 import { DayLibrary, LibraryBackdrop, Lectern } from '../components/JournalViz';
@@ -90,10 +90,11 @@ export function GoalsPage() {
     window.setTimeout(() => document.getElementById(`goal-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   };
   const partyGoal = party ? goals.find((g) => g.id === party) : null;
+  const phase = useDayPhase();
 
   return (
-    <div className="page gp" style={style('var(--c-goals)')}>
-      <MountainBackdrop />
+    <div className={`page gp t-${phase}`} style={style('var(--c-goals)')}>
+      <MountainBackdrop phase={phase} />
       <PageHead id="goals" sub="Chaque objectif est une ascension : grimpe camp après camp et plante ton drapeau au sommet.">
         <button type="button" className="btn primary" onClick={() => openSheet((c) => <GoalForm onClose={c} />)}>
           <Plus /> Nouvelle expédition
@@ -101,6 +102,7 @@ export function GoalsPage() {
       </PageHead>
       <Ascent goals={goals} onPick={pick} />
       <ExpedStats goals={goals} />
+      {goals.length ? <AltitudeLadder goals={goals} /> : null}
       <Segmented
         label="Filtrer les objectifs"
         value={filter}
