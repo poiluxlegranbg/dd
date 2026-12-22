@@ -363,9 +363,10 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
     const decline = o.has('decline');
     const scene: Scene[] = wall ? [{ k: 'wall', x: 92, y: 0 }] : [{ k: 'mat', x: 14, y: G }];
     if (decline) scene.push({ k: 'box', x: 8, y: 76, w: 20 });
-    const pivot: P = wall ? [44, ANK] : knees ? [40, G - 3] : decline ? [18, 74] : [20, G - 3];
-    const th0 = wall ? -62 : knees ? -28 : decline ? -2 : -18;
-    const th1 = wall ? -50 : knees ? -11 : decline ? 9 : -6;
+    // pompes classiques : la chaîne part de la cheville (talons levés, pointes des pieds au sol)
+    const pivot: P = wall ? [44, ANK] : knees ? [40, G - 3] : decline ? [18, 74] : [20, G - 7.5];
+    const th0 = wall ? -62 : knees ? -28 : decline ? -2 : -18.5;
+    const th1 = wall ? -50 : knees ? -11 : decline ? 9 : -1.5;
     const segs = knees ? [L.TH, L.T] : [L.SH, L.TH, L.T];
     const along = (th: number) => {
       let pt = pivot;
@@ -393,7 +394,8 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
         if (knees) {
           const a = pol(pivot, 190, L.SH);
           legN = { k: pivot, a, t: pol(a, 150, L.FT) };
-        } else legN = { k: pts[1], a: add(pivot, [1.5, -1.6]), t: pivot };
+        } else if (decline) legN = { k: pts[1], a: add(pivot, [1.5, -1.6]), t: pivot };
+        else legN = { k: pts[1], a: pivot, t: [pivot[0] + 2.2, G - 0.8] };
         const armN = reach(sh, handBase, wall ? [0, 1] : [-1, 0.1]);
         let armF: Arm | undefined;
         if (o.has('archer')) armF = reach(add(sh, [-1.4, -0.7]), [handBase[0] + 18, handBase[1]], [0, -1]);
@@ -734,7 +736,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
     const high = o.has('high');
     const knees = o.has('knees');
     const long = o.has('long');
-    const pivot: P = knees ? [40, G - 3] : [20, G - 3];
+    const pivot: P = knees ? [40, G - 3] : [20, G - 7.5];
     return {
       scene: [{ k: 'mat', x: 14, y: G }],
       vest: o.has('vest'),
@@ -760,7 +762,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
           const e: P = [sh[0] + (long ? 9 : 0), G - 2];
           armN = [e, [e[0] + 12, G - 1.6]];
         }
-        const legN: Leg = knees ? { k: pivot, a: pol(pivot, 190, L.SH), t: pol(pol(pivot, 190, L.SH), 150, L.FT) } : { k, a: add(pivot, [1.5, -1.6]), t: pivot };
+        const legN: Leg = knees ? { k: pivot, a: pol(pivot, 190, L.SH), t: pol(pol(pivot, 190, L.SH), 150, L.FT) } : { k, a: pivot, t: [pivot[0] + 2.2, G - 0.8] };
         const legF = o.has('leg') ? freeLeg(add(hip, [-1.4, -0.7]), 180 + th - 14, 180 + th - 14, 180 + th - 14 + 80) : undefined;
         return side({ hip, neck, headTilt: -10, armN, legN, legF });
       },
@@ -1036,7 +1038,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
     cycle: 0.9,
     pose: (_t, p) => {
       const s = Math.sin(p * Math.PI * 2);
-      const toe: P = [24, G - 3];
+      const toe: P = [24, G - 7.5]; // cheville du pied d'appui (talon levé)
       const sh: P = [76, G - 28];
       const hip = mix(toe, sh, 0.55);
       const hipA: P = [hip[0], hip[1] - 2];
@@ -1045,7 +1047,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
         const a = angOf(hipA, toe);
         if (k <= 0) {
           const kn = pol(hipA, a, L.TH);
-          return { k: kn, a: toe, t: add(toe, [-3, 1]) };
+          return { k: kn, a: toe, t: [toe[0] + 2.2, G - 0.8] };
         }
         const th = lerp(a, 70, k);
         const kn = pol(hipA, th, L.TH);
@@ -1238,6 +1240,23 @@ function setTf(el: SVGElement | null | undefined, at: P, a = 0, sy = 1) {
 /** Place un segment de a vers c (son repère local : +y le long du segment). */
 const place = (el: SVGElement | null | undefined, a: P, c: P) => setTf(el, a, angOf(a, c) - 90);
 
+/** Angle (degrés) de la basket du pantin, de la cheville vers la pointe :
+ *  perpendiculaire à la jambe, à plat au sol quand la cheville le permet, sinon sur la pointe ;
+ *  la flexion de la cheville reste dans des limites naturelles (pas de pied retourné). */
+const FLAT = 15.7;
+const nrm = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+function footAngle(leg: Leg): number {
+  const base = angOf(leg.k, leg.a) - 90;
+  const flex = nrm(angOf(leg.a, leg.t) - base);
+  if (leg.t[1] > G - 2.5) {
+    const flat = nrm(FLAT - base);
+    if (flat > -40 && flat < 60) return FLAT;
+    return base + clamp(flex, -30, 30);
+  }
+  return base + clamp(flex, -25, 55);
+}
+
 /** Une pièce du pantin, posée dans le repère de son segment. */
 function Img({ p }: { p: Piece }) {
   return <image href={p.src} width={p.w} height={p.h} transform={p.tf} preserveAspectRatio="none" />;
@@ -1267,8 +1286,9 @@ function paint(r: Refs, pose: Pose, now = 0) {
       setTf(r['hand' + s], wrist, flat ? -90 : angOf(arm[0], arm[1]) - 90);
       r['handI' + s]?.setAttribute('transform', flat ? 'scale(0.55 1)' : '');
     }
-    // pied tourné vers l'arrière : on retourne la basket (sinon elle serait à l'envers)
-    r['footI' + s]?.setAttribute('transform', leg.t[0] < leg.a[0] - 0.5 ? 'matrix(-1 0 0 1 0 0)' : '');
+    if (r['footI' + s]) setTf(r['foot' + s], leg.a, footAngle(leg) - 90);
+    // main derrière la tête (abdos) : on la cache, elle passerait devant le visage
+    r['hand' + s]?.setAttribute('opacity', Math.hypot(arm[1][0] - pose.head[0], arm[1][1] - pose.head[1]) < 7.5 ? '0' : '1');
   }
   for (const k of ['N', 'F', 'C'] as const) {
     const p = pose.props?.[k];
