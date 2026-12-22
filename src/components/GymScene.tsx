@@ -4,7 +4,7 @@
 // Le décor s'adapte au matériel : salle de sport, parc (street workout) ou maison.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Building2, House, Trees } from 'lucide-react';
-import { Athlete, DRINK_CYCLE, GymGear, WALK_SPEED } from './Athlete';
+import { Athlete, GymGear, WALK_SPEED } from './Athlete';
 import { clock } from './GymBits';
 import { getProgram, useDocs } from '../lib/data';
 import { gymDoc } from '../lib/progress';
@@ -58,11 +58,11 @@ function choreo(mode: SceneMode, dur: number, first: boolean, anim: string, mirr
   }
   // récup : aller boire si on a le temps
   const tw = Math.abs(STATION - DRINK) / WALK_SPEED;
-  if (dur < tw * 2 + DRINK_CYCLE + 5) return [at('rest', false, 0, Infinity)];
+  if (dur < tw * 2 + 9) return [at('rest', false, 0, Infinity)];
   const out: Seg[] = [at('rest', false, 0, 0.8)];
   const go = walk(STATION, DRINK, 0.8);
   out.push(go);
-  const drinkEnd = Math.min(go.to + DRINK_CYCLE, dur - tw - 1.6);
+  const drinkEnd = Math.min(go.to + 4.2, dur - tw - 1.6);
   out.push({ ...at('drink', true, go.to, drinkEnd, DRINK), drink: true });
   const back = dur - tw - 1.6;
   const mid = back - drinkEnd;

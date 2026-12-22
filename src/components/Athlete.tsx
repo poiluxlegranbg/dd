@@ -362,10 +362,9 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
     const decline = o.has('decline');
     const scene: Scene[] = wall ? [{ k: 'wall', x: 92, y: 0 }] : [{ k: 'mat', x: 14, y: G }];
     if (decline) scene.push({ k: 'box', x: 8, y: 76, w: 20 });
-    // pompes classiques : la chaîne part de la cheville (talons levés, pointes des pieds au sol)
-    const pivot: P = wall ? [44, ANK] : knees ? [40, G - 3] : decline ? [18, 74] : [20, G - 7.5];
-    const th0 = wall ? -62 : knees ? -28 : decline ? -2 : -18.5;
-    const th1 = wall ? -50 : knees ? -11 : decline ? 9 : -1.5;
+    const pivot: P = wall ? [44, ANK] : knees ? [40, G - 3] : decline ? [18, 74] : [20, G - 3];
+    const th0 = wall ? -62 : knees ? -28 : decline ? -2 : -18;
+    const th1 = wall ? -50 : knees ? -11 : decline ? 9 : -6;
     const segs = knees ? [L.TH, L.T] : [L.SH, L.TH, L.T];
     const along = (th: number) => {
       let pt = pivot;
@@ -393,8 +392,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
         if (knees) {
           const a = pol(pivot, 190, L.SH);
           legN = { k: pivot, a, t: pol(a, 150, L.FT) };
-        } else if (decline) legN = { k: pts[1], a: add(pivot, [1.5, -1.6]), t: pivot };
-        else legN = { k: pts[1], a: pivot, t: [pivot[0] + 2.2, G - 0.8] };
+        } else legN = { k: pts[1], a: add(pivot, [1.5, -1.6]), t: pivot };
         const armN = reach(sh, handBase, wall ? [0, 1] : [-1, 0.1]);
         let armF: Arm | undefined;
         if (o.has('archer')) armF = reach(add(sh, [-1.4, -0.7]), [handBase[0] + 18, handBase[1]], [0, -1]);
@@ -735,7 +733,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
     const high = o.has('high');
     const knees = o.has('knees');
     const long = o.has('long');
-    const pivot: P = knees ? [40, G - 3] : [20, G - 7.5];
+    const pivot: P = knees ? [40, G - 3] : [20, G - 3];
     return {
       scene: [{ k: 'mat', x: 14, y: G }],
       vest: o.has('vest'),
@@ -761,7 +759,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
           const e: P = [sh[0] + (long ? 9 : 0), G - 2];
           armN = [e, [e[0] + 12, G - 1.6]];
         }
-        const legN: Leg = knees ? { k: pivot, a: pol(pivot, 190, L.SH), t: pol(pol(pivot, 190, L.SH), 150, L.FT) } : { k, a: pivot, t: [pivot[0] + 2.2, G - 0.8] };
+        const legN: Leg = knees ? { k: pivot, a: pol(pivot, 190, L.SH), t: pol(pol(pivot, 190, L.SH), 150, L.FT) } : { k, a: add(pivot, [1.5, -1.6]), t: pivot };
         const legF = o.has('leg') ? freeLeg(add(hip, [-1.4, -0.7]), 180 + th - 14, 180 + th - 14, 180 + th - 14 + 80) : undefined;
         return side({ hip, neck, headTilt: -10, armN, legN, legF });
       },
@@ -1037,7 +1035,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
     cycle: 0.9,
     pose: (_t, p) => {
       const s = Math.sin(p * Math.PI * 2);
-      const toe: P = [24, G - 7.5]; // cheville du pied d'appui (talon levé)
+      const toe: P = [24, G - 3];
       const sh: P = [76, G - 28];
       const hip = mix(toe, sh, 0.55);
       const hipA: P = [hip[0], hip[1] - 2];
@@ -1046,7 +1044,7 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
         const a = angOf(hipA, toe);
         if (k <= 0) {
           const kn = pol(hipA, a, L.TH);
-          return { k: kn, a: toe, t: [toe[0] + 2.2, G - 0.8] };
+          return { k: kn, a: toe, t: add(toe, [-3, 1]) };
         }
         const th = lerp(a, 70, k);
         const kn = pol(hipA, th, L.TH);
@@ -1061,116 +1059,57 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
 /* ---------- La vie dans la salle (pendant la récup) ---------- */
 /** Vitesse de marche (unités du dessin par seconde) : le pied au sol recule de 18 en 60 % du cycle. */
 export const WALK_CYCLE = 1.1;
-/** Durée de la pause boisson (s) : ramasser, boire, souffler, reposer. */
-export const DRINK_CYCLE = 6.4;
-/** Angle de la basket posée à plat (cheville → pointe). */
-const FLAT_DEG = 15.7;
 export const WALK_SPEED = 18 / (0.6 * WALK_CYCLE);
 Object.assign(PATTERNS, {
-  /* Marche (sur place : la salle déplace le mannequin à la même vitesse).
-     Le pied attaque par le talon, se déroule à plat, puis pousse sur la pointe ; le genou se plie en l'air. */
+  /* Marche (sur place : la salle déplace le mannequin à la même vitesse). */
   walk: () => ({
     timing: 'loop',
     cycle: WALK_CYCLE,
     pose: (_t: number, p: number) => {
       const w = p * Math.PI * 2;
-      const hip: P = [59, 53.9 - Math.abs(Math.sin(w - 0.3)) * 1.4];
-      const neck = pol(hip, -86 + Math.sin(w * 2) * 0.8, L.T);
+      const hip: P = [59, 53.6 - Math.abs(Math.sin(w)) * 0.9];
+      const neck = pol(hip, -86, L.T);
       const sh = mix(neck, hip, 0.09);
       const off: P = [-1.4, -0.7];
-      // repères de la basket (posée à plat) : talon et avant du pied sous la cheville
-      const HEEL: P = [-2.4, 2.2];
-      const BALL: P = [7.7, 2.27];
-      const foot = (a: P, th: number): P => pol(a, FLAT_DEG + th, L.FT);
       const step = (q: number, h: P): Leg => {
         q = ((q % 1) + 1) % 1;
-        let a: P;
-        let th: number;
-        if (q < 0.6) {
-          const s = q / 0.6;
-          const ax = h[0] + 9 - 18 * s; // la cheville recule à la vitesse du sol
-          if (s < 0.16) {
-            th = -14 * (1 - ease(s / 0.16)); // attaque du talon, pointe levée
-            const H: P = [ax + HEEL[0], ANK + HEEL[1]];
-            a = add(H, rot([-HEEL[0], -HEEL[1]], th));
-          } else if (s < 0.62) {
-            th = 0;
-            a = [ax, ANK];
-          } else {
-            th = 34 * ease((s - 0.62) / 0.38); // le talon se lève, appui sur la pointe
-            const B: P = [ax + BALL[0], ANK + BALL[1]];
-            a = add(B, rot([-BALL[0], -BALL[1]], th));
-          }
-        } else {
-          const s = (q - 0.6) / 0.4;
-          const a0: P = [h[0] - 9 + BALL[0], ANK + BALL[1]];
-          const from = add(a0, rot([-BALL[0], -BALL[1]], 34));
-          const H: P = [h[0] + 9 + HEEL[0], ANK + HEEL[1]];
-          const to = add(H, rot([-HEEL[0], -HEEL[1]], -14));
-          const e = ease(s);
-          // le pied passe juste au-dessus du sol : le talon remonte derrière, puis la jambe se tend devant
-          a = [lerp(from[0], to[0], e), lerp(from[1], to[1], s) - Math.sin(Math.PI * Math.pow(s, 0.6)) * 3.4];
-          th = lerp(34, -14, e);
-        }
-        const [k, a2] = limb(h, a, L.TH, L.SH, [1, 0]);
-        return { k, a: a2, t: foot(a2, th) };
+        if (q < 0.6) return plantLeg(h, h[0] + 9 - 18 * (q / 0.6), ANK, [1, 0]);
+        const s = ease((q - 0.6) / 0.4);
+        const [k, a] = limb(h, [h[0] - 9 + 18 * s, ANK - Math.sin(s * Math.PI) * 5], L.TH, L.SH, [1, 0]);
+        return { k, a, t: pol(a, 22, L.FT) };
       };
       const arm = (q: number, s0: P): Arm => {
-        const c = Math.cos(q * Math.PI * 2);
-        const a = 90 + 26 * c;
-        return freeArm(s0, a, a - 16 - 24 * Math.max(0, -c));
+        const a = 90 + 24 * Math.cos(q * Math.PI * 2);
+        return freeArm(s0, a, a - 24);
       };
-      return side({ hip, neck, headTilt: 3, armN: arm(p, sh), armF: arm(p + 0.5, add(sh, off)), legN: step(p, hip), legF: step(p + 0.5, add(hip, off)) });
+      return side({ hip, neck, headTilt: 2, armN: arm(p, sh), armF: arm(p + 0.5, add(sh, off)), legN: step(p, hip), legF: step(p + 0.5, add(hip, off)) });
     },
   }),
-  /* Pause boisson : il ramasse sa gourde par terre, boit la main sur la hanche, souffle, puis la repose. */
+  /* Boire à sa gourde. */
   drink: () => ({
     timing: 'loop',
-    cycle: DRINK_CYCLE,
+    cycle: 4.2,
     props: { N: 'bottle' },
     pose: (_t: number, p: number) => {
-      const seg = (a: number, b: number) => ease(Math.min(1, Math.max(0, (p - a) / (b - a))));
-      // se baisser pour prendre (0 → 0,16) puis pour reposer (0,74 → 0,9)
-      const bend = p < 0.3 ? seg(0, 0.13) * (1 - seg(0.17, 0.3)) : seg(0.74, 0.86) * (1 - seg(0.9, 1));
-      const up = seg(0.3, 0.4) * (1 - seg(0.64, 0.74)); // gourde à la bouche
-      const ahh = seg(0.64, 0.69) * (1 - seg(0.72, 0.8)); // il souffle, satisfait
-      const gulp = p >= 0.42 && p < 0.64 ? Math.sin(((p - 0.42) / 0.22) * Math.PI * 6) * 1.5 : 0;
-      const held = p >= 0.13 && p < 0.87; // la gourde est dans sa main
-      const hipY = 53 + bend * 14 - ahh * 0.6;
-      const hip: P = [54 - bend * 3, hipY];
-      const lean = 2 + bend * 64 - up * 5 - ahh * 3;
-      const neck = pol(hip, -90 + lean, L.T);
-      const sh = mix(neck, hip, 0.09);
-      const head = pol(neck, angOf(hip, neck) - up * 18 + gulp - ahh * 8 + bend * 10, L.N);
+      const up = p < 0.22 ? ease(p / 0.22) : p < 0.72 ? 1 : p < 0.92 ? 1 - ease((p - 0.72) / 0.2) : 0;
+      const gulp = p >= 0.22 && p < 0.72 ? Math.sin(((p - 0.22) / 0.5) * Math.PI * 6) * 1.4 : 0;
+      const { hip, neck, sh } = standing(53, 2 - up * 4);
+      const head = pol(neck, angOf(hip, neck) - up * 16 + gulp, L.N);
       const mouth = add(head, rot([4.6, 2.6], angOf(neck, head) + 90));
       const ang = -125 * up;
       const cap: P = [Math.sin(ang * R), -Math.cos(ang * R)];
       const atMouth: P = [mouth[0] - cap[0] * 7.4, mouth[1] - cap[1] * 7.4];
-      const floor: P = [70, G - 5.2]; // la gourde posée au sol (même place que dans la salle)
-      const rest: P = add(sh, [3, 24]); // tenue le long du corps
-      // il saisit la gourde par le goulot, puis la tient par le milieu une fois relevé
-      const neckOf: P = [floor[0], floor[1] - 4.6];
-      let hand: P;
-      if (bend > 0.001) hand = mix(rest, neckOf, bend);
-      else hand = mix(rest, atMouth, up);
-      const bottle: P = held ? add(hand, [0, 4.6 * bend]) : floor;
+      const hand = mix([hip[0] + 5, hip[1] + 3], atMouth, up);
       const off: P = [-1.4, -0.7];
-      const sF = add(sh, off);
-      // l'autre main sur la hanche pendant qu'il boit, sinon le long du corps (ou sur le genou en se baissant)
-      const onHip = seg(0.32, 0.42) * (1 - seg(0.66, 0.76));
-      const hipHand: P = add(hip, [-2.6, -4]);
-      const knee: P = add(hip, [10, 2]);
-      const loose = freeArm(sF, 96 - bend * 40, 90 - bend * 30);
-      const armF: Arm = onHip > 0.02 ? reach(sF, mix(loose[1], hipHand, onHip), [-1, 0.2]) : bend > 0.3 ? reach(sF, mix(loose[1], knee, bend), [0.4, 1]) : loose;
       return side({
         hip,
         neck,
         head,
         armN: reach(sh, hand, [0.4, 1]),
-        armF,
-        legN: plantLeg(hip, 56.5),
-        legF: plantLeg(add(hip, off), 50.5),
-        props: { N: { at: bottle, a: held ? ang : 0 } },
+        armF: freeArm(add(sh, off), 96, 90),
+        legN: plantLeg(hip, 61.5),
+        legF: plantLeg(add(hip, off), 55.5),
+        props: { N: { at: hand, a: ang } },
       });
     },
   }),
@@ -1283,64 +1222,6 @@ const FR_ = {
   band: 'M-4.8,-2.2 C-2.2,-3.6 2.2,-3.6 4.8,-2.2 L4.9,-0.8 C2.2,-2.2 -2.2,-2.2 -4.9,-0.8 Z',
 };
 
-/* ---------- Mannequin de profil (dessin v2) ----------
-   Mêmes repères que les formes ci-dessus (origine à l'articulation du haut, +y le long du segment, +x devant),
-   sans traits intérieurs : un contour commun entoure chaque groupe (corps, bras proche, membres éloignés),
-   les articulations se fondent. */
-const SV = {
-  torso: 'M-2.4,-27.6 C-3.8,-27 -4.9,-26 -5.6,-24.4 C-6.7,-22.6 -6.9,-19.6 -6.4,-16.6 C-5.9,-13.6 -4.8,-11.4 -4.7,-8.6 C-4.6,-6.2 -5.8,-3.6 -6,-0.6 C-6.1,2 -5.6,3.8 -4.8,4.8 L4.6,4.8 C5.4,3 5.4,0.4 5.1,-2 C4.8,-5 5.2,-8.6 5.6,-11.6 C6.1,-14.4 7.3,-16.8 7.3,-19.8 C7.3,-23.2 5.4,-25.8 2.3,-27.4 Z',
-  neck: 'M-2.5,-25 C-2.7,-28.2 -2.4,-30.6 -1.9,-32.6 L2.2,-32.6 C2.6,-30.6 2.8,-28.2 2.6,-25 Z',
-  pec: 'M1.6,-25.2 C4.8,-25 7.1,-22.6 7,-19.6 C6.9,-17.6 5.4,-16.4 3.2,-16.6 C1.8,-16.8 1.1,-18.8 1.1,-20.8 C1.1,-22.6 1.1,-24.1 1.6,-25.2 Z',
-  abs: 'M2.7,-15.2 h2.2 a1.2,1.2 0 0 1 1,1.3 v1.2 a1.1,1.1 0 0 1 -1.1,1.1 h-2.1 Z M2.6,-11 h2.1 a1.1,1.1 0 0 1 1.1,1.1 v1.3 a1.1,1.1 0 0 1 -1.1,1.1 h-2.1 Z M2.6,-6.8 h2 a1.1,1.1 0 0 1 1.1,1.1 v1.4 a1.1,1.1 0 0 1 -1.1,1.1 h-2 Z',
-  obl: 'M-0.4,-14.4 C1.6,-13.2 2.1,-9 1.7,-4.6 C0.7,-3.8 -0.5,-4.6 -0.7,-6 C-1.1,-9 -1.1,-12.2 -0.4,-14.4 Z',
-  lat: 'M-1.4,-24.4 C-5.2,-23.3 -6.6,-19.6 -6,-16.2 C-5.4,-13.4 -3.6,-12 -1.8,-12.4 C-0.8,-15 -0.6,-20.2 -1.4,-24.4 Z',
-  low: 'M-1.9,-11.2 C-3.8,-10 -4,-6.6 -3.4,-4.6 C-2.6,-3.8 -1.5,-4.4 -1.3,-5.6 C-1.1,-7.4 -1.3,-9.5 -1.9,-11.2 Z',
-  trap: 'M-1.6,-27.6 C-3.8,-27 -5.4,-25.7 -6,-23.6 C-4.2,-23.8 -2.2,-24.8 -0.7,-26 Z',
-  hips: 'M-6.4,-4.8 C-7,-1 -6.8,3 -5.7,5.8 L5.3,5.8 C5.9,3 5.9,-1 5.5,-4.8 C2.2,-5.9 -3.2,-5.9 -6.4,-4.8 Z',
-  belt: 'M-6.3,-4.4 C-2.2,-5.4 2.2,-5.4 5.4,-4.4',
-  glute: 'M-1.2,-2.4 C-4.5,-3.2 -6.6,-0.5 -6.2,2.1 C-5.8,4.5 -3.1,5.1 -1.1,4.1 C-0.1,2.6 -0.1,-0.5 -1.2,-2.4 Z',
-  chest: 'M1.2,-16.9 C3,-16 5.2,-16 6.6,-17.1 M1.6,-15.4 C1.7,-11 1.8,-7 1.9,-3.6',
-  upper: 'M-3.5,0 C-3.5,-2.1 -1.8,-3.6 0,-3.6 C1.9,-3.6 3.6,-2.1 3.6,0.2 C3.9,4.2 3.3,9.8 2.6,14.5 C2.4,16.1 1.2,17 0,17 C-1.2,17 -2.4,16.1 -2.6,14.5 C-3.4,9.8 -3.8,4.2 -3.5,0 Z',
-  biceps: 'M0.6,2.4 C3.6,3 4.1,8.4 3,12.2 C2.3,13.4 1,13 0.7,11.6 C0.3,8.6 0.2,5.2 0.6,2.4 Z',
-  triceps: 'M-0.4,1.4 C-3.8,2.2 -4.1,8.6 -2.9,12.8 C-2.1,13.6 -0.7,12.8 -0.5,11.2 C-0.2,7.8 -0.1,4.4 -0.4,1.4 Z',
-  delt: 'M-3.6,0.4 C-4,-3 -1.6,-4.3 0.8,-4 C3.4,-3.7 4.3,-1.4 3.8,1.3 C3.2,4.1 1.6,6.2 0.1,6.8 C-1.8,6.1 -3.2,3.7 -3.6,0.4 Z',
-  fore: 'M-2.7,-0.4 C-2.8,-2 -1.5,-3 0,-3 C1.6,-3 2.9,-2 2.9,-0.2 C3.3,3.6 2.6,8.2 1.8,12 L-1.8,12 C-2.4,8.2 -3.1,3.6 -2.7,-0.4 Z',
-  foreM: 'M0.3,0.6 C2.9,1.4 3.2,5 2.1,7.8 C1.4,8.6 0.4,7.6 0.3,6.4 C0.1,4.6 0.1,2.6 0.3,0.6 Z',
-  hand: 'M-1.9,11.2 C-2.4,13 -2.3,15.3 -1.6,16.9 C-1.1,17.9 0.6,18 1.3,17.1 C1.9,16.1 2,14.7 1.9,13.7 C2.6,14 3.1,14.6 3.5,15.3 C3.9,15.5 4.3,15.1 4.1,14.5 C3.6,13.2 2.7,11.9 1.8,11.2 Z',
-  fist: 'M-2,11.1 C-2.7,12.5 -2.7,14.8 -1.9,16 C-1,17 1.4,17 2.3,16 C3.1,15.1 3.1,13.6 2.7,12.7 L1.8,11.1 Z',
-  knuckles: 'M-1.4,15.2 C-0.2,15.9 1.2,15.9 2.2,15.2',
-  thigh: 'M-5.3,-2.8 C-5.9,4.6 -5,12.4 -3.5,19.6 C-3.2,21.7 -1.7,22.9 0,22.9 C1.8,22.9 3.3,21.7 3.5,19.6 C4.5,12.4 5.4,4.6 5,-2.8 Z',
-  quad: 'M0.6,1.2 C4.6,2 5.4,9.4 4.3,15.8 C3.6,18.4 1.7,18.8 1,16.8 C0.2,12 0,5.8 0.6,1.2 Z',
-  ham: 'M-0.6,2 C-4.6,3 -5.3,10.2 -4.1,15.8 C-3.4,18.1 -1.4,18.3 -0.9,16.4 C-0.3,12 -0.2,6.4 -0.6,2 Z',
-  shorts: 'M-5.7,-3 C-6.1,1 -5.9,4.8 -5.5,8.4 C-1.9,9.1 1.9,9.1 5.3,8.2 C5.6,4.6 5.7,1 5.3,-3 Z',
-  stripe: 'M4.8,-2.2 C5.1,1.8 5.1,5 4.8,7.7',
-  shin: 'M-3.2,-1 C-3.4,-2.7 -1.7,-3.6 0,-3.6 C1.7,-3.6 3.3,-2.7 3.2,-1 C3.4,5 2.6,12.4 2,19.6 L-2,19.6 C-2.8,15.6 -4,11 -4.3,7.4 C-4.5,4.8 -3.9,1.8 -3.2,-1 Z',
-  calf: 'M-0.8,1.6 C-4.6,3 -4.9,8.6 -2.8,12.2 C-1.9,13.1 -0.8,12.3 -0.7,10.8 C-0.5,7.8 -0.6,4.6 -0.8,1.6 Z',
-  sock: 'M-2.2,16.6 L2.1,16.6 L1.9,19.8 L-2,19.8 Z',
-  // basket dessinée « à plat » (x vers l'avant, y vers le bas, sol à y = 2,6), tournée pour le repère du pied
-  sole: 'M-3.2,1 C-3.4,2 -3,2.6 -2,2.6 L8.2,2.6 C9.3,2.6 9.8,1.9 9.6,1 Z',
-  shoe: 'M-2.9,-2.9 C-1.6,-3.7 0.9,-3.7 1.9,-2.7 C3.4,-2.3 5.2,-1.9 6.9,-1.5 C8.8,-1.1 9.8,-0.1 9.6,1.1 L-3.2,1.1 C-3.5,-0.3 -3.4,-1.7 -2.9,-2.9 Z',
-  heel: 'M-3.2,1.1 C-3.5,-0.3 -3.4,-1.6 -2.9,-2.8 C-2.2,-3.2 -1.4,-3.4 -0.6,-3.4 C-0.1,-1.2 -0.4,0.2 -1,1.1 Z',
-  toe: 'M6.4,-1.5 C8.4,-1.2 9.7,-0.2 9.6,1 L6.6,1 C6.1,0 6.1,-0.9 6.4,-1.5 Z',
-  shoeSt: 'M1.2,0.6 L3.2,-1.9 M2.9,0.6 L4.9,-1.6',
-  laces: 'M2.2,-2.6 L3.2,-2 M3.5,-2.2 L4.5,-1.6 M4.8,-1.8 L5.7,-1.2',
-  // tête : origine au centre, +x le visage
-  head: 'M-6,-0.6 C-6.4,-5.2 -3.4,-7.6 0.2,-7.5 C3.8,-7.4 6,-5.2 6.1,-1.9 C6.3,-1.3 6.6,-0.6 7.1,0.4 C7.3,0.9 7,1.2 6.4,1.3 C6.5,2.1 6.5,2.9 6.2,3.5 C6.3,4.2 5.7,4.9 4.9,5.2 C3.6,5.9 1.9,6 0.4,5.6 C-2.8,4.8 -5.6,3 -6,-0.6 Z',
-  hair: 'M-6.2,0.4 C-7,-4.8 -3.6,-8.2 0.4,-8 C3.6,-7.9 5.8,-6.2 6.2,-3.6 C4.4,-4.8 2.2,-5.1 0,-4.6 C-2,-4.1 -3.6,-2.2 -3.9,0.4 C-4.8,1 -5.7,1 -6.2,0.4 Z',
-  band: 'M-6.3,-2.8 C-2,-5.2 3.4,-5.3 6.3,-3.6 L6.2,-1.7 C3.2,-3.1 -2,-2.9 -6.2,-0.8 Z',
-  ribbons: 'M0.2,-0.4 C-1.6,0 -3.4,1.2 -4.6,3.3 C-3.7,3.1 -2.8,3.4 -2.2,3.9 C-1.5,2.4 -0.6,1.2 0.6,0.5 Z M0,0.2 C-0.9,1.7 -1.5,3.8 -1.6,6.1 C-1,5.6 -0.2,5.6 0.4,6 C0.3,3.9 0.4,2 0.9,0.6 Z',
-  ear: 'M-1.4,-1.2 C-0.2,-1.3 0.4,0.2 0.1,1.4 C-0.2,2.5 -1.4,2.8 -2.1,2.1 C-2.7,1.3 -2.6,-1 -1.4,-1.2 Z',
-  earIn: 'M-1.4,-0.3 C-0.7,0.1 -0.6,1 -1.1,1.6',
-  eye: 'M3.1,-1 C3.5,-1.7 4.6,-1.7 5,-1 C4.6,-0.4 3.5,-0.4 3.1,-1 Z',
-  brow: 'M2.7,-2.8 C3.6,-3.4 4.6,-3.3 5.4,-2.7',
-  smile: 'M4.3,3.1 C4.9,3.6 5.6,3.5 6,3',
-  nose: 'M6.5,0.5 C6.4,0.9 6.1,1.2 5.7,1.2',
-};
-/** Basket : du dessin « à plat » au repère du pied (cheville → pointe à 15,7° sous l'horizontale). */
-const SHOE_TF = 'rotate(74.3)';
-/** Nœud du bandeau, dans le repère de la tête. */
-const KNOT: P = [-6.1, -1.9];
-
 type Refs = Record<string, SVGElement | null>;
 
 function setLine(el: SVGElement | null, a: P, b: P) {
@@ -1353,43 +1234,23 @@ function setLine(el: SVGElement | null, a: P, b: P) {
 function setTf(el: SVGElement | null | undefined, at: P, a = 0, sy = 1) {
   el?.setAttribute('transform', `translate(${at[0].toFixed(2)} ${at[1].toFixed(2)}) rotate(${a.toFixed(1)})${sy !== 1 ? ` scale(1 ${sy.toFixed(3)})` : ''}`);
 }
+/** Place un segment de a vers c (son repère local : +y le long du segment). */
+const place = (el: SVGElement | null | undefined, a: P, c: P) => setTf(el, a, angOf(a, c) - 90);
 
-/** Applique une pose au dessin (et à la copie qui dessine le contour, clé + « O »). */
-function paint(r: Refs, pose: Pose, now = 0) {
-  const T = (k: string, at: P, a = 0, sy = 1) => {
-    setTf(r[k], at, a, sy);
-    setTf(r[k + 'O'], at, a, sy);
-  };
-  const PL = (k: string, a: P, c: P) => T(k, a, angOf(a, c) - 90);
+/** Applique une pose au dessin. */
+function paint(r: Refs, pose: Pose) {
   const tdir = angOf(pose.hip, pose.neck);
   const tlen = Math.hypot(pose.neck[0] - pose.hip[0], pose.neck[1] - pose.hip[1]);
-  T('torso', pose.hip, tdir + 90, tlen / L.T);
-  const ha = angOf(pose.neck, pose.head) + 90;
-  T('head', pose.head, ha);
-  // rubans du bandeau : ils pendent vers le sol (on compense l'inclinaison de la tête) et flottent un peu
-  const rib = `rotate(${(-ha * 0.85 + (now ? Math.sin(now / 260) * 6 - 2 : 0)).toFixed(1)})`;
-  r.rib?.setAttribute('transform', rib);
-  r.ribO?.setAttribute('transform', rib);
+  setTf(r.torso, pose.hip, tdir + 90, tlen / L.T);
+  setTf(r.head, pose.head, angOf(pose.neck, pose.head) + 90);
   for (const s of ['N', 'F'] as const) {
     const leg = s === 'N' ? pose.legN : pose.legF;
     const arm = s === 'N' ? pose.armN : pose.armF;
-    PL('thigh' + s, s === 'N' ? pose.hipN : pose.hipF, leg.k);
-    PL('shin' + s, leg.k, leg.a);
-    PL('foot' + s, leg.a, leg.t);
-    PL('upper' + s, s === 'N' ? pose.sN : pose.sF, arm[0]);
-    PL('fore' + s, arm[0], arm[1]);
-    // main posée au sol (pompes, gainage) : à plat, doigts vers l'avant
-    const hk = r['hand' + s];
-    if (hk && !hk.hasAttribute('data-grip')) {
-      const flat = arm[1][1] > G - 4.5;
-      const tf = flat ? `rotate(${(-angOf(arm[0], arm[1])).toFixed(1)} 0 11.2) translate(0 11.2) scale(0.72 1) translate(0 -11.2)` : '';
-      hk.setAttribute('transform', tf);
-      r['hand' + s + 'O']?.setAttribute('transform', tf);
-    }
-    // main derrière la tête (abdos) : cachée, elle passerait devant le visage
-    const hidden = Math.hypot(arm[1][0] - pose.head[0], arm[1][1] - pose.head[1]) < 7.5 ? '0' : '1';
-    r['hand' + s]?.setAttribute('opacity', hidden);
-    r['hand' + s + 'O']?.setAttribute('opacity', hidden);
+    place(r['thigh' + s], s === 'N' ? pose.hipN : pose.hipF, leg.k);
+    place(r['shin' + s], leg.k, leg.a);
+    place(r['foot' + s], leg.a, leg.t);
+    place(r['upper' + s], s === 'N' ? pose.sN : pose.sF, arm[0]);
+    place(r['fore' + s], arm[0], arm[1]);
   }
   for (const k of ['N', 'F', 'C'] as const) {
     const p = pose.props?.[k];
@@ -1586,8 +1447,6 @@ export function Athlete({
   const id = 'at' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const def = useMemo(() => build(anim), [anim]);
   const front = useMemo(() => !!def.pose(0, 0).front, [def]);
-  // mains : poing fermé quand il tient une charge, une barre ou un élastique
-  const grip = !!(def.props?.N || def.props?.F || def.props?.C || def.band || (def.scene || []).some((sc) => ['pullbar', 'lowbar', 'dipbar', 'post', 'anchor'].includes(sc.k)));
   // cadrage : on coupe le vide au-dessus des exercices au sol
   const top = useMemo(() => {
     let min = 99;
@@ -1618,7 +1477,7 @@ export function Athlete({
   useLayoutEffect(() => {
     const draw = (now: number) => {
       const p = (((now - start.current) / 1000 / cycle) % 1 + 1) % 1;
-      paint(refs.current, def.pose(phaseT(def, p), p), now);
+      paint(refs.current, def.pose(phaseT(def, p), p));
     };
     if (phase !== undefined) {
       paint(refs.current, def.pose(phaseT(def, phase), phase));
@@ -1795,133 +1654,10 @@ export function Athlete({
       </g>
     );
 
-  /* ----- Vue de profil (v2) : chaque groupe est dessiné deux fois, contour puis couleurs ----- */
-  const R_ = (k: string, ol: boolean) => set(k + (ol ? 'O' : ''));
-  const skin = (d: string, ol: boolean, fill = lim) => <path d={d} className={ol ? 'a-ol' : 'a-sk'} style={ol ? undefined : { fill }} />;
-  const MM = (m: MuscleId, d: string) => {
-    const on = muscles.includes(m);
-    return <path d={d} className={`a-mm${on ? ' on' : ''}`} style={on ? { fill: hot } : undefined} />;
-  };
-  const shorts = (d: string, ol: boolean) => <path d={d} className={ol ? 'a-ol' : 'a-shorts'} style={ol ? undefined : { fill: `url(#${id}-sh)` }} />;
-  const LegS = (s: 'N' | 'F', ol: boolean) => (
-    <g key={'leg' + s + ol}>
-      <g ref={R_('thigh' + s, ol)}>
-        {skin(SV.thigh, ol)}
-        {ol ? null : (
-          <>
-            {MM('quadriceps', SV.quad)}
-            {MM('ischios', SV.ham)}
-          </>
-        )}
-        {shorts(SV.shorts, ol)}
-        {ol ? null : <path d={SV.stripe} className="a-stripe" />}
-      </g>
-      <g ref={R_('shin' + s, ol)}>
-        {skin(SV.shin, ol)}
-        {ol ? null : (
-          <>
-            {MM('mollets', SV.calf)}
-            <path d={SV.sock} className="a-sock" />
-          </>
-        )}
-      </g>
-      <g ref={R_('foot' + s, ol)}>
-        <g transform={SHOE_TF}>
-          {ol ? (
-            <>
-              <path d={SV.shoe} className="a-ol" />
-              <path d={SV.sole} className="a-ol" />
-            </>
-          ) : (
-            <>
-              <path d={SV.shoe} className="a-shoe2" />
-              <path d={SV.toe} className="a-toe" />
-              <path d={SV.heel} className="a-heel" />
-              <path d={SV.sole} className="a-sole2" />
-              <path d={SV.shoeSt} className="a-shoe-st" />
-              <path d={SV.laces} className="a-laces" />
-            </>
-          )}
-        </g>
-      </g>
-    </g>
-  );
-  const ArmS = (s: 'N' | 'F', ol: boolean) => (
-    <g key={'arm' + s + ol}>
-      <g ref={R_('upper' + s, ol)}>
-        {skin(SV.upper, ol)}
-        {ol ? null : (
-          <>
-            {MM('biceps', SV.biceps)}
-            {MM('triceps', SV.triceps)}
-            {MM('epaules', SV.delt)}
-          </>
-        )}
-      </g>
-      <g ref={R_('fore' + s, ol)}>
-        {skin(SV.fore, ol)}
-        {ol ? null : MM('avant-bras', SV.foreM)}
-        <g ref={R_('hand' + s, ol)} data-grip={grip ? '' : undefined}>
-          {skin(grip ? SV.fist : SV.hand, ol)}
-          {!ol && grip ? <path d={SV.knuckles} className="a-def" /> : null}
-        </g>
-      </g>
-    </g>
-  );
-  const TorsoS = (ol: boolean) => (
-    <g ref={R_('torso', ol)} key={'torso' + ol}>
-      {skin(SV.neck, ol)}
-      {skin(SV.torso, ol, `url(#${id}-tor)`)}
-      {ol ? null : (
-        <>
-          {MM('trapezes', SV.trap)}
-          {MM('dos', SV.lat)}
-          {MM('lombaires', SV.low)}
-          {MM('pecs', SV.pec)}
-          {MM('obliques', SV.obl)}
-          {MM('abdos', SV.abs)}
-          <path d={SV.chest} className="a-def" />
-        </>
-      )}
-      {shorts(SV.hips, ol)}
-      {ol ? null : (
-        <>
-          <path d={SV.belt} className="a-belt" />
-          {MM('fessiers', SV.glute)}
-          {def.vest ? <path d={SH_.vest} className="a-vest" transform="scale(1.12 1)" /> : null}
-        </>
-      )}
-    </g>
-  );
-  const HeadS = (ol: boolean) => (
-    <g ref={R_('head', ol)} key={'head' + ol}>
-      <g transform={`translate(${KNOT[0]} ${KNOT[1]})`}>
-        <g ref={R_('rib', ol)}>
-          <path d={SV.ribbons} className={ol ? 'a-ol' : 'a-band'} />
-        </g>
-      </g>
-      {skin(SV.head, ol, `url(#${id}-head)`)}
-      <path d={SV.hair} className={ol ? 'a-ol' : 'a-hair'} />
-      <path d={SV.band} className={ol ? 'a-ol' : 'a-band'} />
-      {ol ? null : (
-        <>
-          <path d={SV.ear} className="a-sk" style={{ fill: lim }} />
-          <path d={SV.earIn} className="a-def" />
-          <circle cx={KNOT[0] + 0.2} cy={KNOT[1]} r={1} className="a-knot" />
-          <path d={SV.eye} className="a-eyew" />
-          <circle cx={4.25} cy={-1} r={0.5} className="a-pupil" />
-          <path d={SV.brow} className="a-brow" />
-          <path d={SV.nose} className="a-def" />
-          <path d={SV.smile} className="a-face" />
-        </>
-      )}
-    </g>
-  );
-
   return (
     <svg
       ref={root}
-      className={`ath${front ? ' front' : ' v2'} ${className}`}
+      className={`ath${front ? ' front' : ''} ${className}`}
       viewBox={`-4 ${top} 128 ${vh}`}
       width={size}
       height={(size * vh) / 128}
@@ -1960,58 +1696,24 @@ export function Athlete({
         : (def.scene || []).map((sc, i) => (
             <SceneItem key={i} s={sc} />
           ))}
-      {front ? (
-        <>
-          <g className="a-far">
-            {Leg('F')}
-            {def.props?.F ? (
-              <g ref={set('propF')}>
-                <PropShape k={def.props.F} />
-              </g>
-            ) : null}
-            {Arm('F')}
-            {def.props?.C && def.behind ? (
-              <g ref={set('propC')}>
-                <PropShape k={def.props.C} />
-              </g>
-            ) : null}
+      <g className="a-far">
+        {Leg('F')}
+        {def.props?.F ? (
+          <g ref={set('propF')}>
+            <PropShape k={def.props.F} />
           </g>
-          {Torso()}
-          {Head()}
-          {Leg('N')}
-          {Arm('N')}
-        </>
-      ) : (
-        <>
-          {/* membres éloignés, un peu plus sombres */}
-          <g className="a-far">
-            {LegS('F', true)}
-            {ArmS('F', true)}
-            {LegS('F', false)}
-            {def.props?.F ? (
-              <g ref={set('propF')}>
-                <PropShape k={def.props.F} />
-              </g>
-            ) : null}
-            {ArmS('F', false)}
-            {def.props?.C && def.behind ? (
-              <g ref={set('propC')}>
-                <PropShape k={def.props.C} />
-              </g>
-            ) : null}
+        ) : null}
+        {Arm('F')}
+        {def.props?.C && def.behind ? (
+          <g ref={set('propC')}>
+            <PropShape k={def.props.C} />
           </g>
-          {/* corps : tronc, tête et jambe proche, d'un seul contour */}
-          {TorsoS(true)}
-          {HeadS(true)}
-          {LegS('N', true)}
-          {TorsoS(false)}
-          {HeadS(false)}
-          {LegS('N', false)}
-          {/* bras proche, avec son contour par-dessus le corps */}
-          {ArmS('N', true)}
-          {ArmS('N', false)}
-        </>
-      )}
+        ) : null}
+      </g>
+      {Torso()}
+      {Head()}
+      {Leg('N')}
+      {Arm('N')}
       {def.props?.N ? (
         <g ref={set('propN')}>
           <PropShape k={def.props.N} />
@@ -2032,7 +1734,6 @@ export function Athlete({
  *  `dropped` : ses charges posées au sol pendant la récup. */
 export function GymGear({ anim, dropped = false }: { anim: string; dropped?: boolean }) {
   const def = useMemo(() => build(anim), [anim]);
-  const scene = def.scene || [];
   const kinds = [def.props?.N, def.props?.F, def.props?.C].filter((k): k is Kind => !!k && k !== 'bottle');
   const floor: { k: Kind; at: P }[] = [];
   kinds.forEach((k, i) => {
@@ -2043,7 +1744,7 @@ export function GymGear({ anim, dropped = false }: { anim: string; dropped?: boo
   });
   return (
     <>
-      {scene.map((sc, i) => (
+      {(def.scene || []).map((sc, i) => (
         <SceneItem key={i} s={sc} />
       ))}
       {dropped
