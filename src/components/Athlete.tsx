@@ -1062,57 +1062,116 @@ const PATTERNS: Record<string, (o: Opts) => Def> = {
 /* ---------- La vie dans la salle (pendant la récup) ---------- */
 /** Vitesse de marche (unités du dessin par seconde) : le pied au sol recule de 18 en 60 % du cycle. */
 export const WALK_CYCLE = 1.1;
+/** Durée de la pause boisson (s) : ramasser, boire, souffler, reposer. */
+export const DRINK_CYCLE = 6.4;
+/** Angle de la basket posée à plat (cheville → pointe). */
+const FLAT_DEG = 15.7;
 export const WALK_SPEED = 18 / (0.6 * WALK_CYCLE);
 Object.assign(PATTERNS, {
-  /* Marche (sur place : la salle déplace le mannequin à la même vitesse). */
+  /* Marche (sur place : la salle déplace le mannequin à la même vitesse).
+     Le pied attaque par le talon, se déroule à plat, puis pousse sur la pointe ; le genou se plie en l'air. */
   walk: () => ({
     timing: 'loop',
     cycle: WALK_CYCLE,
     pose: (_t: number, p: number) => {
       const w = p * Math.PI * 2;
-      const hip: P = [59, 53.6 - Math.abs(Math.sin(w)) * 0.9];
-      const neck = pol(hip, -86, L.T);
+      const hip: P = [59, 53.9 - Math.abs(Math.sin(w - 0.3)) * 1.4];
+      const neck = pol(hip, -86 + Math.sin(w * 2) * 0.8, L.T);
       const sh = mix(neck, hip, 0.09);
       const off: P = [-1.4, -0.7];
+      // repères de la basket (posée à plat) : talon et avant du pied sous la cheville
+      const HEEL: P = [-2.4, 2.2];
+      const BALL: P = [7.7, 2.27];
+      const foot = (a: P, th: number): P => pol(a, FLAT_DEG + th, L.FT);
       const step = (q: number, h: P): Leg => {
         q = ((q % 1) + 1) % 1;
-        if (q < 0.6) return plantLeg(h, h[0] + 9 - 18 * (q / 0.6), ANK, [1, 0]);
-        const s = ease((q - 0.6) / 0.4);
-        const [k, a] = limb(h, [h[0] - 9 + 18 * s, ANK - Math.sin(s * Math.PI) * 5], L.TH, L.SH, [1, 0]);
-        return { k, a, t: pol(a, 22, L.FT) };
+        let a: P;
+        let th: number;
+        if (q < 0.6) {
+          const s = q / 0.6;
+          const ax = h[0] + 9 - 18 * s; // la cheville recule à la vitesse du sol
+          if (s < 0.16) {
+            th = -14 * (1 - ease(s / 0.16)); // attaque du talon, pointe levée
+            const H: P = [ax + HEEL[0], ANK + HEEL[1]];
+            a = add(H, rot([-HEEL[0], -HEEL[1]], th));
+          } else if (s < 0.62) {
+            th = 0;
+            a = [ax, ANK];
+          } else {
+            th = 34 * ease((s - 0.62) / 0.38); // le talon se lève, appui sur la pointe
+            const B: P = [ax + BALL[0], ANK + BALL[1]];
+            a = add(B, rot([-BALL[0], -BALL[1]], th));
+          }
+        } else {
+          const s = (q - 0.6) / 0.4;
+          const a0: P = [h[0] - 9 + BALL[0], ANK + BALL[1]];
+          const from = add(a0, rot([-BALL[0], -BALL[1]], 34));
+          const H: P = [h[0] + 9 + HEEL[0], ANK + HEEL[1]];
+          const to = add(H, rot([-HEEL[0], -HEEL[1]], -14));
+          const e = ease(s);
+          // le pied passe juste au-dessus du sol : le talon remonte derrière, puis la jambe se tend devant
+          a = [lerp(from[0], to[0], e), lerp(from[1], to[1], s) - Math.sin(Math.PI * Math.pow(s, 0.6)) * 3.4];
+          th = lerp(34, -14, e);
+        }
+        const [k, a2] = limb(h, a, L.TH, L.SH, [1, 0]);
+        return { k, a: a2, t: foot(a2, th) };
       };
       const arm = (q: number, s0: P): Arm => {
-        const a = 90 + 24 * Math.cos(q * Math.PI * 2);
-        return freeArm(s0, a, a - 24);
+        const c = Math.cos(q * Math.PI * 2);
+        const a = 90 + 26 * c;
+        return freeArm(s0, a, a - 16 - 24 * Math.max(0, -c));
       };
-      return side({ hip, neck, headTilt: 2, armN: arm(p, sh), armF: arm(p + 0.5, add(sh, off)), legN: step(p, hip), legF: step(p + 0.5, add(hip, off)) });
+      return side({ hip, neck, headTilt: 3, armN: arm(p, sh), armF: arm(p + 0.5, add(sh, off)), legN: step(p, hip), legF: step(p + 0.5, add(hip, off)) });
     },
   }),
-  /* Boire à sa gourde. */
+  /* Pause boisson : il ramasse sa gourde par terre, boit la main sur la hanche, souffle, puis la repose. */
   drink: () => ({
     timing: 'loop',
-    cycle: 4.2,
+    cycle: DRINK_CYCLE,
     props: { N: 'bottle' },
     pose: (_t: number, p: number) => {
-      const up = p < 0.22 ? ease(p / 0.22) : p < 0.72 ? 1 : p < 0.92 ? 1 - ease((p - 0.72) / 0.2) : 0;
-      const gulp = p >= 0.22 && p < 0.72 ? Math.sin(((p - 0.22) / 0.5) * Math.PI * 6) * 1.4 : 0;
-      const { hip, neck, sh } = standing(53, 2 - up * 4);
-      const head = pol(neck, angOf(hip, neck) - up * 16 + gulp, L.N);
+      const seg = (a: number, b: number) => ease(Math.min(1, Math.max(0, (p - a) / (b - a))));
+      // se baisser pour prendre (0 → 0,16) puis pour reposer (0,74 → 0,9)
+      const bend = p < 0.3 ? seg(0, 0.13) * (1 - seg(0.17, 0.3)) : seg(0.74, 0.86) * (1 - seg(0.9, 1));
+      const up = seg(0.3, 0.4) * (1 - seg(0.64, 0.74)); // gourde à la bouche
+      const ahh = seg(0.64, 0.69) * (1 - seg(0.72, 0.8)); // il souffle, satisfait
+      const gulp = p >= 0.42 && p < 0.64 ? Math.sin(((p - 0.42) / 0.22) * Math.PI * 6) * 1.5 : 0;
+      const held = p >= 0.13 && p < 0.87; // la gourde est dans sa main
+      const hipY = 53 + bend * 14 - ahh * 0.6;
+      const hip: P = [54 - bend * 3, hipY];
+      const lean = 2 + bend * 64 - up * 5 - ahh * 3;
+      const neck = pol(hip, -90 + lean, L.T);
+      const sh = mix(neck, hip, 0.09);
+      const head = pol(neck, angOf(hip, neck) - up * 18 + gulp - ahh * 8 + bend * 10, L.N);
       const mouth = add(head, rot([4.6, 2.6], angOf(neck, head) + 90));
       const ang = -125 * up;
       const cap: P = [Math.sin(ang * R), -Math.cos(ang * R)];
       const atMouth: P = [mouth[0] - cap[0] * 7.4, mouth[1] - cap[1] * 7.4];
-      const hand = mix([hip[0] + 5, hip[1] + 3], atMouth, up);
+      const floor: P = [70, G - 5.2]; // la gourde posée au sol (même place que dans la salle)
+      const rest: P = add(sh, [3, 24]); // tenue le long du corps
+      // il saisit la gourde par le goulot, puis la tient par le milieu une fois relevé
+      const neckOf: P = [floor[0], floor[1] - 4.6];
+      let hand: P;
+      if (bend > 0.001) hand = mix(rest, neckOf, bend);
+      else hand = mix(rest, atMouth, up);
+      const bottle: P = held ? add(hand, [0, 4.6 * bend]) : floor;
       const off: P = [-1.4, -0.7];
+      const sF = add(sh, off);
+      // l'autre main sur la hanche pendant qu'il boit, sinon le long du corps (ou sur le genou en se baissant)
+      const onHip = seg(0.32, 0.42) * (1 - seg(0.66, 0.76));
+      const hipHand: P = add(hip, [-2.6, -4]);
+      const knee: P = add(hip, [10, 2]);
+      const loose = freeArm(sF, 96 - bend * 40, 90 - bend * 30);
+      const armF: Arm = onHip > 0.02 ? reach(sF, mix(loose[1], hipHand, onHip), [-1, 0.2]) : bend > 0.3 ? reach(sF, mix(loose[1], knee, bend), [0.4, 1]) : loose;
       return side({
         hip,
         neck,
         head,
         armN: reach(sh, hand, [0.4, 1]),
-        armF: freeArm(add(sh, off), 96, 90),
-        legN: plantLeg(hip, 61.5),
-        legF: plantLeg(add(hip, off), 55.5),
-        props: { N: { at: hand, a: ang } },
+        armF,
+        legN: plantLeg(hip, 56.5),
+        legF: plantLeg(add(hip, off), 50.5),
+        props: { N: { at: bottle, a: held ? ang : 0 } },
       });
     },
   }),
@@ -1248,7 +1307,10 @@ const nrm = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 function footAngle(leg: Leg): number {
   const base = angOf(leg.k, leg.a) - 90;
-  const flex = nrm(angOf(leg.a, leg.t) - base);
+  const sk = angOf(leg.a, leg.t);
+  const flex = nrm(sk - base);
+  // le pied dessiné par le mouvement, s'il est naturel (talon qui se lève, pointe qui attaque…)
+  if (flex > -32 && flex < 60) return sk;
   if (leg.t[1] > G - 2.5) {
     const flat = nrm(FLAT - base);
     if (flat > -40 && flat < 60) return FLAT;
