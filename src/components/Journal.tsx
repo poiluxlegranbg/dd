@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { Check, Flame, PenLine, Plus, Trash2 } from 'lucide-react';
 import { useApp } from '../app-context';
 import { Confetti } from './Fun';
-import { getDay, getHabits, getSettings, habitsForDay, macroTotals, sleepOf, sportMinutes, trainingState, updateDay, useDocs, waterTotal } from '../lib/data';
+import { getDay, getHabits, getSettings, habitsForDay, macroTotals, sleepOf, sportMinutes, trainingState, updateDay, useDocs, waterGoalFor, waterTotal } from '../lib/data';
 import { addDays, DOW_LETTERS, fromKey, lastDays, longDate, shortDate, weekday } from '../lib/date';
 import { hours, int, liters, minutes } from '../lib/format';
 import { MODULES } from '../lib/modules';
@@ -38,7 +38,7 @@ export function DayGlance({ date }: { date: string }) {
   const day = getDay(docs, date);
   const items: GlanceItem[] = [];
   const w = waterTotal(day);
-  if (w) items.push({ id: 'water', text: liters(w), ok: w >= s.waterGoal, label: `Eau : ${liters(w)}` });
+  if (w) items.push({ id: 'water', text: liters(w), ok: w >= waterGoalFor(docs, date, day).goal, label: `Eau : ${liters(w)}` });
   const sl = sleepOf(day);
   if (sl) items.push({ id: 'sleep', text: hours(sl), ok: sl >= s.sleepGoal, label: `Sommeil : ${hours(sl)}` });
   const tr = trainingState(docs, date, today);

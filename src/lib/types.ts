@@ -45,6 +45,7 @@ export interface Settings {
   backdrop: Backdrop;
   motion: boolean; // animations du fond
   widgets: WidgetPref[];
+  waterScene?: 'lagon' | 'source' | 'zen'; // décor de la page Hydratation
 }
 
 export interface Habit {

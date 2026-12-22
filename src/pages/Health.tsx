@@ -1,12 +1,15 @@
 import { useState, type CSSProperties } from 'react';
-import { Candy, Crown, Droplet, Drumstick, Dumbbell, Footprints, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Candy, Crown, Droplet, Drumstick, Dumbbell, Footprints, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { useApp } from '../app-context';
 import { MealForm, SavedMealForm, SleepForm, WorkoutForm, macroLine } from '../components/forms';
 import { Kpis, PageHead } from '../components/PageHead';
 import { Bars, Empty } from '../components/ui';
 import { GymTab } from './Gym';
 import { PantheonHall } from '../components/Pantheon';
-import { MacroSummary, SleepNight, WaterPour } from '../widgets/Widgets';
+import { MacroSummary, SleepNight } from '../widgets/Widgets';
+import { AquariumCard, AquariumHall, Carafe, CatchReveal, DrinkGrid, GlassSlider, sceneOf, ScenePicker, SportBoost, WaterBackdrop, WaterGauges } from '../components/WaterViz';
+import { aquariumOf, type Catch } from '../lib/aquarium';
+import { store } from '../lib/store';
 import {
   addWater,
   getDay,
@@ -17,6 +20,7 @@ import {
   uid,
   updateDay,
   useDocs,
+  waterGoalFor,
   waterTotal,
   weekSport,
 } from '../lib/data';
@@ -357,60 +361,53 @@ export function WaterPage() {
   const s = getSettings(docs);
   const day = getDay(docs, date);
   const total = waterTotal(day);
+  const goal = waterGoalFor(docs, date, day);
   const end = date > today ? today : date;
   const data = series(docs, end, 14, waterTotal, (v) => liters(v), date);
-  const [custom, setCustom] = useState('');
+  const scene = sceneOf(s.waterScene);
+  const [pour, setPour] = useState(0);
+  const [reveal, setReveal] = useState<Catch[] | null>(null);
+  const [aqua, setAqua] = useState(false);
 
-  let streak = 0;
-  for (let k = waterTotal(getDay(docs, today)) >= s.waterGoal ? today : addDays(today, -1); ; k = addDays(k, -1)) {
-    if (waterTotal(getDay(docs, k)) >= s.waterGoal) streak++;
-    else break;
-    if (streak > 365) break;
-  }
-  const avg = data.filter((d) => d.value > 0);
+  const add = (ml: number) => {
+    const before = total;
+    addWater(date, ml);
+    setPour((n) => n + 1);
+    if (before < goal.goal && before + ml >= goal.goal) {
+      const got = aquariumOf(store.getDocs(), today).catches.filter((c) => c.date === date);
+      if (got.length) setReveal(got);
+      else toast('Objectif hydratation atteint !');
+    }
+  };
 
   return (
-    <div className="page" style={style('var(--c-water)')}>
+    <div className={`page wp sc-${scene}`} style={style('var(--c-water)')}>
+      <WaterBackdrop scene={scene} />
       <PageHead id="water" sub="Une gourde le matin, une l'après-midi, quelques verres aux repas." dated />
-      <Kpis
-        items={[
-          { label: relativeDay(date, today), value: liters(total), note: `sur ${liters(s.waterGoal)}` },
-          { label: 'Moyenne 14 jours', value: avg.length ? liters(avg.reduce((a, b) => a + b.value, 0) / avg.length) : '–' },
-          { label: 'Objectif atteint', value: streak, note: streak > 1 ? 'jours de suite' : 'jour de suite' },
-        ]}
-      />
+      <ScenePicker scene={scene} />
+      <section className="card wp-hero">
+        <Carafe total={total} goal={goal} pour={pour} />
+        <DrinkGrid onAdd={add} />
+        <button type="button" className="btn ghost small wp-undo" onClick={() => updateDay(date, (d) => ({ ...d, water: d.water.slice(0, -1) }))} disabled={!day.water.length}>
+          <Undo2 /> Retirer la dernière prise
+        </button>
+      </section>
+      <SportBoost goal={goal} />
+      <section className="card">
+        <GlassSlider onAdd={add} />
+      </section>
+      <WaterGauges date={date} today={today} />
+      <AquariumCard date={date} today={today} onOpen={() => setAqua(true)} />
       <div className="cols">
-        <section className="card">
-          <WaterPour date={date} />
-          <form
-            className="inline-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const ml = Math.round(parseNum(custom));
-              if (ml > 0 && ml < 5000) {
-                addWater(date, ml);
-                if (total < s.waterGoal && total + ml >= s.waterGoal) toast('Objectif hydratation atteint !');
-                setCustom('');
-              }
-            }}
-          >
-            <label className="sr" htmlFor="water-custom">
-              Autre quantité en ml
-            </label>
-            <input id="water-custom" inputMode="numeric" placeholder="Autre quantité (ml)" value={custom} onChange={(e) => setCustom(e.target.value)} />
-            <button type="submit" className="btn ghost">
-              Ajouter
-            </button>
-          </form>
-        </section>
         <section className="card wide">
           <h2 className="card-title">14 derniers jours</h2>
           <Bars data={data} color="var(--c-water)" goal={s.waterGoal} goalLabel={liters(s.waterGoal)} height={150} />
           <h3 className="sub-title">Prises · {relativeDay(date, today).toLowerCase()}</h3>
           {day.water.length ? (
-            <ul className="chips-list">
+            <ul className="chips-list wp-chips">
               {day.water.map((w, i) => (
                 <li key={i}>
+                  <Droplet aria-hidden="true" />
                   <span>
                     {w.t} · {w.ml >= 1000 ? liters(w.ml) : `${w.ml} ml`}
                   </span>
@@ -430,6 +427,17 @@ export function WaterPage() {
           )}
         </section>
       </div>
+      {reveal ? (
+        <CatchReveal
+          items={reveal}
+          onClose={() => setReveal(null)}
+          onOpen={() => {
+            setReveal(null);
+            setAqua(true);
+          }}
+        />
+      ) : null}
+      {aqua ? <AquariumHall onClose={() => setAqua(false)} /> : null}
     </div>
   );
 }

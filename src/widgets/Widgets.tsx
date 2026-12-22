@@ -42,6 +42,7 @@ import {
   trainingState,
   updateDay,
   useDocs,
+  waterGoalFor,
   waterTotal,
   type TrainingState,
 } from '../lib/data';
@@ -145,18 +146,19 @@ export function WaterPour({ date }: { date: string }) {
   const s = getSettings(docs);
   const day = getDay(docs, date);
   const total = waterTotal(day);
+  const goal = waterGoalFor(docs, date, day).goal;
   const [splash, setSplash] = useState(0);
   const add = (ml: number) => {
     addWater(date, ml);
     setSplash((n) => n + 1);
-    if (total < s.waterGoal && total + ml >= s.waterGoal) toast('Objectif hydratation atteint !');
+    if (total < goal && total + ml >= goal) toast('Objectif hydratation atteint : un poisson t’attend dans l’aquarium !');
   };
   const undo = () => updateDay(date, (d) => ({ ...d, water: d.water.slice(0, -1) }));
   return (
     <div className="water-box">
       <div className="water">
         <div className="drop-wrap">
-          <WaterDrop total={total} goal={s.waterGoal} />
+          <WaterDrop total={total} goal={goal} />
           {splash ? <span key={splash} className="drop-splash" aria-hidden="true" /> : null}
         </div>
         <div className="water-side">
@@ -188,12 +190,12 @@ export function WaterPour({ date }: { date: string }) {
 function WaterWidget() {
   const { date } = useApp();
   const docs = useDocs();
-  const s = getSettings(docs);
   const day = getDay(docs, date);
   const total = waterTotal(day);
-  const left = s.waterGoal - total;
+  const goal = waterGoalFor(docs, date, day).goal;
+  const left = goal - total;
   return (
-    <WidgetCard id="water" aside={<span className="w-count">objectif {liters(s.waterGoal)}</span>}>
+    <WidgetCard id="water" aside={<span className="w-count">objectif {liters(goal)}</span>}>
       <WaterPour date={date} />
       <p className="muted small">
         {left > 0 ? `Encore ${liters(left)} pour atteindre l'objectif.` : 'Objectif atteint, bravo !'}

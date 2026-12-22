@@ -365,7 +365,7 @@ export function WeekTonnage({ date }: { date: DateKey }) {
 const FLOATERS = Array.from({ length: 12 }, (_, i) => ({ k: i % 3, x: (i * 37) % 100, y: (i * 53) % 100, s: 0.7 + ((i * 7) % 6) / 6, d: 18 + ((i * 11) % 14), r: (i * 47) % 360 }));
 export function GymAmbient() {
   const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => setHost(document.body), []);
+  useEffect(() => setHost(document.querySelector<HTMLElement>('.backdrop') || document.body), []);
   if (!host) return null;
   return createPortal(
     <div className="gym-amb" aria-hidden="true">

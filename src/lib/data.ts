@@ -349,6 +349,34 @@ export function toggleHabit(date: DateKey, habit: Habit, delta = 1) {
 /* ------------------------------------------------------------------ */
 
 export const waterTotal = (d: DayLog) => d.water.reduce((s, e) => s + e.ml, 0);
+
+/* ---------- Objectif du jour ---------- */
+export const BOOST_PER_SESSION = 500; // ml en plus par séance de sport
+export const BOOST_MAX = 1000;
+
+export interface WaterGoal {
+  base: number;
+  boost: number;
+  goal: number;
+  reasons: { label: string; minutes: number; ml: number }[];
+}
+
+/** Objectif d'eau du jour : l'objectif de base, plus 500 ml par séance de sport (au plus +1 L). */
+export function waterGoalFor(docs: Docs, date: DateKey, day: DayLog = getDay(docs, date)): WaterGoal {
+  const base = getSettings(docs).waterGoal;
+  const reasons: WaterGoal['reasons'] = [];
+  if (day.training?.done) reasons.push({ label: 'Séance de muscu', minutes: day.training.minutes || 0, ml: BOOST_PER_SESSION });
+  for (const w of day.workouts) if (w.minutes >= 20) reasons.push({ label: w.type, minutes: w.minutes, ml: BOOST_PER_SESSION });
+  let left = BOOST_MAX;
+  for (const r of reasons) {
+    r.ml = Math.min(r.ml, left);
+    left -= r.ml;
+  }
+  const boost = reasons.reduce((a, r) => a + r.ml, 0);
+  return { base, boost, goal: base + boost, reasons: reasons.filter((r) => r.ml > 0) };
+}
+
+
 export const sportMinutes = (d: DayLog) => d.workouts.reduce((s, w) => s + w.minutes, 0);
 export const kcalTotal = (d: DayLog) => d.meals.reduce((s, m) => s + (m.kcal || 0), 0);
 export const sleepOf = (d: DayLog) => (d.sleep ? sleepHours(d.sleep.bed, d.sleep.wake) : 0);
@@ -488,6 +516,7 @@ export function daySegments(docs: Docs, date: DateKey): { segments: DaySegment[]
   const day = getDay(docs, date);
   const hp = habitsProgress(getHabits(docs), day, date);
   const water = waterTotal(day);
+  const wg = waterGoalFor(docs, date, day).goal;
   const sleep = sleepOf(day);
   const sport = sportMinutes(day);
   const tr = trainingState(docs, date, date);
@@ -496,7 +525,7 @@ export function daySegments(docs: Docs, date: DateKey): { segments: DaySegment[]
   const sportDetail = tr.session ? `${tr.session.short || tr.session.name} · ${tr.state === 'done' ? 'faite' : 'à faire'}` : sport ? `${sport} min` : 'repos';
   const segments: DaySegment[] = [
     { id: 'habits', label: 'Habitudes', ratio: hp.total ? hp.ratio : 0, detail: hp.total ? `${hp.done} sur ${hp.total}` : 'rien de prévu', counted: hp.total > 0 },
-    { id: 'water', label: 'Hydratation', ratio: clamp01(water / s.waterGoal), detail: `${liters(water)} sur ${liters(s.waterGoal)}`, counted: true },
+    { id: 'water', label: 'Hydratation', ratio: clamp01(water / wg), detail: `${liters(water)} sur ${liters(wg)}`, counted: true },
     { id: 'sport', label: 'Sport', ratio: sportRatio, detail: sportDetail, counted: !!tr.session || sport > 0 },
     { id: 'sleep', label: 'Sommeil', ratio: clamp01(sleep / s.sleepGoal), detail: sleep ? `${hours(sleep)} sur ${hours(s.sleepGoal)}` : 'nuit non notée', counted: true },
     { id: 'food', label: 'Alimentation', ratio: foodScore(day, s), detail: `${int(macros.kcal)} / ${int(s.kcalGoal)} kcal`, counted: true },
