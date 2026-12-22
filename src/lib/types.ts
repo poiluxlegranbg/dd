@@ -46,6 +46,9 @@ export interface Settings {
   motion: boolean; // animations du fond
   widgets: WidgetPref[];
   waterScene?: 'lagon' | 'source'; // décor de la page Hydratation
+  sleepScene?: 'etoiles' | 'ville'; // décor de la page Sommeil
+  /** mode « Bonne nuit » : heure de coucher notée, en attente du réveil */
+  sleepPending?: { bed: string; at: string };
 }
 
 export interface Habit {

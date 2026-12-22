@@ -9,6 +9,8 @@ import { PantheonHall } from '../components/Pantheon';
 import { MacroSummary, SleepNight } from '../widgets/Widgets';
 import { AquariumCard, AquariumHall, Carafe, CatchReveal, DrinkGrid, GlassSlider, sceneOf, ScenePicker, SportBoost, WaterBackdrop, WaterGauges } from '../components/WaterViz';
 import { aquariumOf, type Catch } from '../lib/aquarium';
+import { GoodNightBar, GoodNightStage, QualitySkies, SkyCard, SkyColumns, SkyHall, SkyReveal, SleepBackdrop, SleepGauges, SleepHero, SleepScenePicker, sleepSceneOf, WakeStage } from '../components/SleepViz';
+import { nightReached } from '../lib/sky';
 import { store } from '../lib/store';
 import {
   addWater,
@@ -24,9 +26,9 @@ import {
   waterTotal,
   weekSport,
 } from '../lib/data';
-import { addDays, DOW_LETTERS, lastDays, minToTime, relativeDay, shortDate, startOfWeek, timeToMin, weekday } from '../lib/date';
-import { hours, int, liters, num, parseNum } from '../lib/format';
-import { INTENSITY, MEAL_LABEL, MEAL_TYPES, SLEEP_Q3, sleepQ3 } from '../lib/labels';
+import { addDays, DOW_LETTERS, lastDays, relativeDay, shortDate, startOfWeek, timeToMin, weekday } from '../lib/date';
+import { int, liters, num, parseNum } from '../lib/format';
+import { INTENSITY, MEAL_LABEL, MEAL_TYPES } from '../lib/labels';
 import type { Docs } from '../lib/store';
 import type { DateKey, DayLog, MealType, SavedMeal } from '../lib/types';
 
@@ -449,7 +451,6 @@ export function SleepPage() {
   const s = getSettings(docs);
   const day = getDay(docs, date);
   const end = date > today ? today : date;
-  const data = series(docs, end, 14, sleepOf, (v) => (v ? hours(v) : 'non notée'), date);
   const nights = lastDays(end, 7)
     .map((k) => getDay(docs, k).sleep)
     .filter((x): x is NonNullable<DayLog['sleep']> => !!x);
@@ -463,78 +464,79 @@ export function SleepPage() {
   const avgBed = bedMins.length ? bedMins.reduce((a, b) => a + b, 0) / bedMins.length : 0;
   const spread = bedMins.length > 1 ? Math.max(...bedMins) - Math.min(...bedMins) : 0;
   const debt = durations.reduce((a, d) => a + Math.max(0, s.sleepGoal - d), 0);
-  const q14 = lastDays(end, 14)
-    .map((k) => getDay(docs, k).sleep)
-    .filter((x): x is NonNullable<DayLog['sleep']> => !!x)
-    .map((n) => sleepQ3(n.quality));
   const [note, setNote] = useState<string | null>(null);
+  const scene = sleepSceneOf(s.sleepScene);
+  const [wake, setWake] = useState(0);
+  const [reveal, setReveal] = useState<DateKey | null>(null);
+  const [hall, setHall] = useState(false);
+  const [gn, setGn] = useState<'night' | 'wake' | null>(null);
+  // nuit enregistrée : le dormeur se réveille, et une étoile s'allume si l'objectif vient d'être atteint
+  const saved = (d: DateKey, before: boolean) => {
+    setWake((n) => n + 1);
+    if (!before && nightReached(store.getDocs(), d)) window.setTimeout(() => setReveal(d), 1400);
+  };
 
   return (
-    <div className="page" style={style('var(--c-sleep)')}>
+    <div className={`page sp sc-${scene}`} style={style('var(--c-sleep)')}>
+      <SleepBackdrop scene={scene} />
       <PageHead id="sleep" sub="La nuit notée ici est celle qui se termine le matin du jour choisi." dated>
         <button type="button" className="btn ghost" onClick={() => openSheet((c) => <SleepForm date={date} onClose={c} />)}>
           <Pencil /> Saisie précise
         </button>
       </PageHead>
-      <Kpis
-        items={[
-          { label: 'Moyenne 7 nuits', value: avg ? hours(avg) : '–', note: `objectif ${hours(s.sleepGoal)}` },
-          { label: 'Coucher moyen', value: avgBed ? minToTime(avgBed) : '–', note: `visé ${s.bedtime}` },
-          { label: 'Régularité', value: spread ? `± ${Math.round(spread / 2)} min` : '–' },
-          { label: 'Dette de sommeil', value: durations.length ? hours(debt) : '–', note: 'sur 7 nuits' },
-        ]}
-      />
-      <div className="cols">
-        <section className="card wide">
-          <h2 className="card-title">Nuit · {relativeDay(date, today).toLowerCase()}</h2>
-          <SleepNight date={date} />
-          {day.sleep ? (
-            <form
-              className="inline-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (note === null) return;
-                updateDay(date, (d) => (d.sleep ? { ...d, sleep: { ...d.sleep, note: note.trim() || undefined } } : d));
-                setNote(null);
-              }}
-            >
-              <label className="sr" htmlFor="sleep-note">
-                Note sur la nuit
-              </label>
-              <input id="sleep-note" value={note ?? day.sleep.note ?? ''} placeholder="Réveils, rêves, café tardif…" onChange={(e) => setNote(e.target.value)} />
-              <button type="submit" className="btn soft" disabled={note === null}>
-                Noter
-              </button>
-            </form>
-          ) : null}
-        </section>
-        <section className="card">
-          <h2 className="card-title">Qualité · 14 nuits</h2>
-          {q14.length ? (
-            <ul className="hbars">
-              {SLEEP_Q3.map((q) => {
-                const n = q14.filter((x) => x === q.value).length;
-                return (
-                  <li key={q.value} className={`q-${q.value}`}>
-                    <span>{q.label}</span>
-                    <span className="hbar">
-                      <span style={{ width: `${(n / q14.length) * 100}%` }} />
-                    </span>
-                    <b>{n}</b>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="muted small">Note la qualité de tes nuits pour voir la tendance.</p>
-          )}
-          <p className="muted small">Mauvais, moyen ou bon : comment tu te sens au réveil.</p>
-        </section>
-      </div>
-      <section className="card">
-        <h2 className="card-title">Durée des 14 dernières nuits</h2>
-        <Bars data={data} color="var(--c-sleep)" goal={s.sleepGoal} goalLabel={hours(s.sleepGoal)} height={160} />
+      <SleepScenePicker scene={scene} />
+      <GoodNightBar onNight={() => setGn('night')} onWake={() => setGn('wake')} />
+      <section className="card sp-hero">
+        <SleepHero date={date} wake={wake} />
+        <SleepNight date={date} onSaved={(before) => saved(date, before)} />
+        {day.sleep ? (
+          <form
+            className="inline-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (note === null) return;
+              updateDay(date, (d) => (d.sleep ? { ...d, sleep: { ...d.sleep, note: note.trim() || undefined } } : d));
+              setNote(null);
+            }}
+          >
+            <label className="sr" htmlFor="sleep-note">
+              Note sur la nuit
+            </label>
+            <input id="sleep-note" value={note ?? day.sleep.note ?? ''} placeholder="Réveils, rêves, café tardif…" onChange={(e) => setNote(e.target.value)} />
+            <button type="submit" className="btn soft" disabled={note === null}>
+              Noter
+            </button>
+          </form>
+        ) : null}
       </section>
+      <SleepGauges avg={avg} goal={s.sleepGoal} avgBed={avgBed} target={s.bedtime} spread={spread} debt={debt} n={durations.length} />
+      <SkyCard date={date} today={today} onOpen={() => setHall(true)} />
+      <QualitySkies end={end} date={date} />
+      <section className="card sp-cols">
+        <h2 className="card-title">Durée des 14 dernières nuits</h2>
+        <SkyColumns end={end} date={date} goal={s.sleepGoal} />
+      </section>
+      {reveal ? (
+        <SkyReveal
+          date={reveal}
+          onClose={() => setReveal(null)}
+          onOpen={() => {
+            setReveal(null);
+            setHall(true);
+          }}
+        />
+      ) : null}
+      {hall ? <SkyHall onClose={() => setHall(false)} /> : null}
+      {gn === 'night' ? <GoodNightStage onClose={() => setGn(null)} onWake={() => setGn('wake')} /> : null}
+      {gn === 'wake' ? (
+        <WakeStage
+          onClose={() => setGn(null)}
+          onSaved={(d) => {
+            setGn(null);
+            saved(d, false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -2,7 +2,6 @@
 // Un point (lune) pour le coucher, un point (soleil) pour le lever : ils se déplacent au doigt,
 // à la souris ou au clavier (pas de 15 min). Sous les heures, la date de la veille et celle du jour.
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { Moon, Sun } from 'lucide-react';
 import { addDays, fromKey, minToTime, timeToMin } from '../lib/date';
 import type { DateKey } from '../lib/types';
 import { hours } from '../lib/format';
@@ -137,7 +136,22 @@ export function SleepTimeline({
         onKeyDown={key(which)}
       >
         <span className="st-halo" aria-hidden="true" />
-        {which === 'bed' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+        {which === 'bed' ? (
+          <svg viewBox="0 0 24 24" className="st-ill" aria-hidden="true">
+            <circle cx="11" cy="12.5" r="8" fill="#ffd96a" />
+            <circle cx="15" cy="9.5" r="7.2" fill="#eee9ff" />
+            <circle cx="8" cy="14" r="1.1" fill="#e9b94a" />
+            <circle cx="11" cy="17.4" r="0.8" fill="#e9b94a" />
+          </svg>
+        ) : (
+          <svg viewBox="-12 -12 24 24" className="st-ill" aria-hidden="true">
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+              <line key={a} x1="0" y1="-8" x2="0" y2="-10.6" stroke="#ffad1f" strokeWidth="2.2" strokeLinecap="round" transform={`rotate(${a})`} />
+            ))}
+            <circle r="5.8" fill="#ffc93c" />
+            <circle r="3.6" cx="-1.2" cy="-1.2" fill="#ffe28a" />
+          </svg>
+        )}
         <span className="st-time">{t}</span>
       </button>
     );
@@ -150,6 +164,11 @@ export function SleepTimeline({
           {STARS.map(([x, y, s], i) => (
             <i key={i} className="st-star" style={{ left: pct(x), top: `${y}%`, width: s, height: s, '--d': `${(i % 5) * 0.55}s` } as CSSProperties} />
           ))}
+          <i className="st-setsun" style={{ left: pct(25) }} />
+          <i className="st-risesun" style={{ left: pct(11.6 * 60) }} />
+          <svg className="st-hill" viewBox="0 0 100 20" preserveAspectRatio="none">
+            <path d="M0,20 L0,13 C7,9 13,12 21,9 C29,6 36,11 45,9 C55,7 61,12 71,9 C81,6 89,10 100,8 L100,20 Z" />
+          </svg>
           <i className="st-cloud c1" />
           <i className="st-cloud c2" />
           <i className="st-midnight" style={{ left: pct(MIDNIGHT) }} />

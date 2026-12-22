@@ -12,6 +12,7 @@ import { DayGlance, Ephemeride, JournalNote, WeekNotes } from '../components/Jou
 import { bumpGoal, Deadline, GoalRow } from '../components/GoalViz';
 import { NextTask, projectColor, ProjectRing, TaskBlocks } from '../components/ProjectViz';
 import { store } from '../lib/store';
+import { nightReached } from '../lib/sky';
 import { openRunner } from '../pages/Gym';
 import { FoodGauge, type GaugeKind } from '../components/FoodGauge';
 import { PiggyGauge } from '../components/MoneyViz';
@@ -226,7 +227,8 @@ export function QualityPick({ value, onChange }: { value: number; onChange: (q: 
 
 export { useTween };
 
-export function SleepNight({ date }: { date: string }) {
+/** `onSaved(avant)` : appelé après l'enregistrement, avec « l'objectif était-il déjà atteint ? ». */
+export function SleepNight({ date, onSaved }: { date: string; onSaved?: (reachedBefore: boolean) => void }) {
   const { undoable } = useApp();
   const docs = useDocs();
   const s = getSettings(docs);
@@ -246,10 +248,12 @@ export function SleepNight({ date }: { date: string }) {
   const h = sleepHours(draft.bed, draft.wake);
   const shown = useTween(h);
   const add = () => {
+    const before = nightReached(store.getDocs(), date);
     undoable(['day-' + date], saved ? 'Nuit mise à jour' : 'Nuit ajoutée', () =>
       updateDay(date, (d) => ({ ...d, sleep: { ...d.sleep, bed: draft.bed, wake: draft.wake, quality: draft.q || 3 } })),
     );
     setFlash((n) => n + 1);
+    onSaved?.(before);
   };
   const status = !saved
     ? touched
