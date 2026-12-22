@@ -30,12 +30,32 @@ Le personnage :
 Fais une fiche personnage (character sheet) : le personnage en pied vu de FACE, de PROFIL (tourné vers la droite) et de DOS, côte à côte, à la même taille, plus un gros plan sur le visage avec 3 expressions (concentré, fier, épuisé mais content). Fond uni blanc, pas de texte, haute résolution.
 ```
 
+## M1 bis : retouche de la fiche choisie (pour coller à l'appli)
+
+Joins l'image retenue (la n° 4) au message, puis envoie :
+
+```text
+Reprends EXACTEMENT ce personnage et ce style (l'image jointe sert de référence), avec ces corrections pour qu'il colle à mon application :
+1. Enlève tous les textes et légendes.
+2. Contour : un trait bleu nuit très foncé (#23243f), net et régulier, un peu plus épais qu'actuellement, identique sur toutes les vues. Le personnage doit rester lisible en tout petit (70 pixels de haut) et sur des fonds très sombres.
+3. Proportions de mascotte : la tête et les mains environ 10 % plus grandes, et des yeux un peu plus grands et expressifs. Garde un corps athlétique et musclé, mais pas un bodybuilder.
+4. Peau gris-lavande (#e6e2f0), ombres lavande (#b9b0d2), et une légère lumière de contour bleutée en haut à gauche. Pas de reflets blanc pur.
+5. Muscles bien séparés et lisibles : pectoraux, épaules, biceps, triceps, avant-bras, abdos, obliques, dos, fessiers, cuisses, mollets.
+6. Bras légèrement écartés du corps (ils ne touchent pas le torse) et jambes légèrement écartées.
+7. Le même bandeau orange (#f47230) partout, avec un petit nœud et deux rubans qui flottent derrière la tête (bien visibles de profil).
+8. Les mêmes baskets blanches à bande orange sur les deux pieds, dans toutes les vues. De profil, le pied du fond est simplement un peu plus sombre.
+9. Fond blanc pur et uni, sans ombre au sol. Les 3 vues ont exactement la même hauteur, les pieds sur la même ligne, et aucune ne touche les bords.
+Garde les 3 visages (concentré, fier, épuisé mais content), sans texte.
+```
+
+Pour toutes les planches suivantes (M2 à M8), **joins à chaque fois la fiche corrigée**, et commence le message par : « Utilise l'image jointe comme référence exacte du personnage. »
+
 ## M2 : au repos (respiration)
 
 ```text
 Garde EXACTEMENT le même personnage que sur la fiche (même style, mêmes couleurs, mêmes proportions).
 Crée une planche d'animation de 4 images côte à côte, de taille égale, régulièrement espacées : le personnage debout, de PROFIL tourné vers la droite, qui respire calmement au repos (la poitrine se soulève légèrement, les épaules montent un peu, puis redescendent).
-Même échelle et mêmes pieds sur la même ligne de sol dans les 4 images. Corps entier visible. Fond uni blanc pur, juste une légère ombre sous les pieds. Pas de texte.
+Même échelle et mêmes pieds sur la même ligne de sol dans les 4 images. Corps entier visible. Fond uni blanc pur, sans ombre au sol. Pas de texte.
 ```
 
 ## M3 : pompes
