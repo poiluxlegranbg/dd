@@ -17069,65 +17069,6 @@ body:has(.page.gp) .topbar .brand {
 .mc-done {
   transition: stroke-dashoffset 0.9s var(--ease);
 }
-/* l'altitude cumulée */
-.card.alad {
-  display: grid;
-  gap: 8px;
-  align-items: center;
-}
-@media (min-width: 800px) {
-  .card.alad {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  }
-}
-.alad .card-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-.alad-big {
-  margin: 2px 0 0;
-  font: 800 34px var(--display);
-  color: var(--c-goals);
-}
-.alad-sub {
-  margin: 0 0 4px;
-  font-weight: 700;
-}
-.alad-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.alad-p path:first-child {
-  fill: color-mix(in srgb, #8c7fb8 45%, transparent);
-}
-.alad-p.on path:first-child {
-  fill: #7b6fb0;
-}
-.alad-snow {
-  fill: #fff;
-}
-.alad-n {
-  fill: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  text-anchor: middle;
-}
-.alad-p.on .alad-n {
-  fill: var(--ink);
-}
-.alad-you {
-  stroke: var(--c-goals);
-  stroke-width: 2;
-  stroke-dasharray: 5 4;
-}
-.alad-yt {
-  fill: var(--c-goals);
-  font-size: 12px;
-  font-weight: 800;
-}
 
 .clb-hit {
   fill: transparent;

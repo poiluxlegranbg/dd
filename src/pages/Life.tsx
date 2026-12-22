@@ -29,7 +29,7 @@ import { PROJECT_STATUS, PROJECT_STATUS_LABEL } from '../lib/labels';
 import type { Project, ProjectStatus, Transaction } from '../lib/types';
 import { capitalPoints } from '../widgets/Widgets';
 import { bumpGoal, goalStep } from '../components/GoalViz';
-import { AltitudeLadder, Ascent, campOf, ExpedCard, ExpedStats, MountainBackdrop, SummitParty, useDayPhase } from '../components/MountainViz';
+import { Ascent, campOf, ExpedCard, ExpedStats, MountainBackdrop, SummitParty, useDayPhase } from '../components/MountainViz';
 import { projectColor, ProjectRing, TaskBlocks } from '../components/ProjectViz';
 import { catColor, catIcon } from '../lib/icons';
 import { DayLibrary, LibraryBackdrop, Lectern } from '../components/JournalViz';
@@ -102,7 +102,6 @@ export function GoalsPage() {
       </PageHead>
       <Ascent goals={goals} onPick={pick} />
       <ExpedStats goals={goals} />
-      {goals.length ? <AltitudeLadder goals={goals} /> : null}
       <Segmented
         label="Filtrer les objectifs"
         value={filter}

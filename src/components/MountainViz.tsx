@@ -82,68 +82,6 @@ function WeatherGlyph({ w, s = 1 }: { w: Weather; s?: number }) {
   );
 }
 
-/** Les grands sommets du monde, pour mesurer l'altitude cumulée. */
-const PEAKS = [
-  { n: 'Puy de Dôme', h: 1465 },
-  { n: 'Mont Blanc', h: 4806 },
-  { n: 'Kilimandjaro', h: 5895 },
-  { n: 'Aconcagua', h: 6961 },
-  { n: 'Everest', h: 8849 },
-];
-export function AltitudeLadder({ goals }: { goals: Goal[] }) {
-  const total = goals.reduce((a, g) => a + altitudeOf(goalProgress(g)), 0);
-  const passed = [...PEAKS].reverse().find((p) => total >= p.h);
-  const next = PEAKS.find((p) => total < p.h);
-  const ever = Math.floor(total / 8849);
-  const top = 8849 * 1.16;
-  const sx = (i: number) => 40 + i * 70;
-  const sy = (h: number) => 150 - (Math.min(h, top) / top) * 130;
-  const you = sy(Math.min(total, 8849 * 1.08));
-  return (
-    <section className="card alad">
-      <div className="alad-txt">
-        <h2 className="card-title">
-          <Mountain aria-hidden="true" /> Altitude cumulée
-        </h2>
-        <p className="alad-big">{fmtAlt(total)}</p>
-        <p className="alad-sub">
-          {ever >= 1
-            ? `L’équivalent de ${ever > 1 ? `${ever} Everest` : 'l’Everest'} ! Prochain palier : ${ever + 1} Everest (${fmtAlt((ever + 1) * 8849)}).`
-            : passed
-              ? `Plus haut que le ${passed.n} (${fmtAlt(passed.h)}) !${next ? ` Prochain sommet : le ${next.n}, encore ${fmtAlt(next.h - total)}.` : ''}`
-              : next
-                ? `Prochain sommet : le ${next.n}, encore ${fmtAlt(next.h - total)}.`
-                : ''}
-        </p>
-        <p className="muted small">Toutes tes expéditions additionnées : chaque sommet conquis compte {fmtAlt(SUMMIT_M)}.</p>
-      </div>
-      <svg viewBox="0 0 400 170" className="alad-svg" aria-hidden="true">
-        {PEAKS.map((p, i) => {
-          const y = sy(p.h);
-          const on = total >= p.h;
-          return (
-            <g key={p.n} className={`alad-p${on ? ' on' : ''}`}>
-              <path d={`M${sx(i) - 34},152 L${sx(i)},${y} L${sx(i) + 34},152 Z`} />
-              <path d={`M${sx(i) - 9},${y + 13} L${sx(i)},${y} L${sx(i) + 9},${y + 13} L${sx(i) + 4},${y + 10} L${sx(i)},${y + 15} L${sx(i) - 4},${y + 10} Z`} className="alad-snow" />
-              <text x={sx(i)} y="166" className="alad-n">
-                {p.n}
-              </text>
-            </g>
-          );
-        })}
-        <line x1="4" x2="396" y1={you} y2={you} className="alad-you" />
-        <g transform={`translate(372 ${you})`}>
-          <Climber color="var(--c-goals)" cheer={!!passed} scale={1} />
-        </g>
-        <text x="8" y={you - 6} className="alad-yt">
-          Toi · {fmtAlt(total)}
-          {ever >= 1 ? ` · ${ever} × l’Everest` : ''}
-        </text>
-      </svg>
-    </section>
-  );
-}
-
 /* =================================================================
    Le décor : le ciel suit l'heure (aube, jour, couchant, nuit étoilée)
    ================================================================= */
