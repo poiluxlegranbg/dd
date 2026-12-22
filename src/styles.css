@@ -8682,6 +8682,75 @@ li.pj {
   stroke-width: 0.55;
   stroke-linecap: round;
 }
+.ath {
+  --a-ol: light-dark(#2b2a4e, #0f0f1e);
+}
+/* mannequin de profil (v2) : contour commun par groupe, pas de traits intérieurs */
+.ath .a-ol {
+  fill: var(--a-ol);
+  stroke: var(--a-ol);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+.ath .a-sk {
+  fill: var(--a-skin);
+}
+.ath .a-mm {
+  fill: color-mix(in srgb, var(--a-skin-lo) 70%, transparent);
+}
+.ath .a-mm.on {
+  animation: a-glow 1.4s ease-in-out infinite;
+}
+.ath .a-def {
+  fill: none;
+  stroke: var(--a-line);
+  stroke-width: 0.38;
+  stroke-linecap: round;
+}
+.ath .a-sock {
+  fill: light-dark(#ffffff, #d9dbe8);
+}
+.ath .a-shoe2 {
+  fill: var(--a-shoe);
+}
+.ath .a-toe {
+  fill: light-dark(#e6e8f2, #b9bccf);
+}
+.ath .a-heel {
+  fill: var(--a-sh);
+}
+.ath .a-sole2 {
+  fill: light-dark(#f4f4fa, #c7c9d8);
+  stroke: var(--a-sole);
+  stroke-width: 0.3;
+}
+.ath .a-shoe-st {
+  fill: none;
+  stroke: var(--c-sport);
+  stroke-width: 0.75;
+  stroke-linecap: round;
+}
+.ath .a-laces {
+  fill: none;
+  stroke: var(--a-sh);
+  stroke-width: 0.32;
+  stroke-linecap: round;
+}
+.ath .a-knot {
+  fill: color-mix(in srgb, var(--c-sport) 80%, #000);
+}
+.ath .a-eyew {
+  fill: #fff;
+}
+.ath .a-pupil {
+  fill: var(--a-face);
+}
+.ath .a-brow {
+  fill: none;
+  stroke: var(--a-hair);
+  stroke-width: 0.6;
+  stroke-linecap: round;
+}
 .ath .a-vest {
   fill: color-mix(in srgb, var(--a-sh) 88%, var(--c-sport));
   stroke: rgba(255, 255, 255, 0.25);
