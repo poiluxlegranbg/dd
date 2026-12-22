@@ -1,9 +1,9 @@
-// Page Hydratation en images : 3 décors au choix (lagon, source en montagne, jardin japonais),
+// Page Hydratation en images : 2 décors au choix (lagon sous-marin, source en montagne),
 // la carafe animée et le mannequin qui boit, les boissons illustrées, le verre à remplir du doigt,
 // la série en gouttes, le bonus après le sport, et l'aquarium à collectionner.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, Dumbbell, Fish as FishIcon, Flower2, Mountain, Plus, Sparkles, Waves } from 'lucide-react';
+import { ChevronLeft, Dumbbell, Fish as FishIcon, Mountain, Plus, Sparkles, Waves } from 'lucide-react';
 import { Athlete } from './Athlete';
 import { FishArt } from './Fish';
 import { Stage } from './GymBits';
@@ -14,15 +14,14 @@ import { addDays, lastDays, shortDate } from '../lib/date';
 import { liters } from '../lib/format';
 import type { DateKey } from '../lib/types';
 
-export type WaterScene = 'lagon' | 'source' | 'zen';
-export const sceneOf = (v?: string): WaterScene => (v === 'source' || v === 'zen' ? v : 'lagon');
+export type WaterScene = 'lagon' | 'source';
+export const sceneOf = (v?: string): WaterScene => (v === 'source' ? v : 'lagon');
 const vol = (ml: number) => (ml >= 1000 ? liters(ml) : `${ml} ml`);
 
 /* =================================================================
    Les décors (fond fixe derrière la page)
    ================================================================= */
 const BUBBLES = Array.from({ length: 22 }, (_, i) => ({ x: (i * 41) % 100, s: 4 + ((i * 7) % 12), d: 7 + ((i * 13) % 9), t: -((i * 1.7) % 12) }));
-const PETALS = Array.from({ length: 18 }, (_, i) => ({ x: (i * 37) % 100, s: 8 + ((i * 5) % 8), d: 9 + ((i * 11) % 8), t: -((i * 1.3) % 14), r: (i * 47) % 360 }));
 
 function Lagon() {
   return (
@@ -141,109 +140,13 @@ function Source() {
   );
 }
 
-function Zen() {
-  return (
-    <>
-      <svg className="ws-svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <linearGradient id="ws-sky3" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#ffd6e4" />
-            <stop offset="0.55" stopColor="#fff1ec" />
-            <stop offset="1" stopColor="#e9f7f2" />
-          </linearGradient>
-          <linearGradient id="ws-pond3" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#5fcfc2" />
-            <stop offset="1" stopColor="#2a8f9e" />
-          </linearGradient>
-        </defs>
-        <rect width="1000" height="1000" fill="url(#ws-sky3)" />
-        <circle cx="720" cy="230" r="110" className="ws-zsun" />
-        <path d="M0,620 Q200,540 420,600 T1000,560 V720 H0 Z" className="ws-zhill" />
-        <path d="M0,690 Q260,640 520,680 T1000,650 V760 H0 Z" className="ws-zhill near" />
-        {/* bambous */}
-        <g className="ws-bamboo">
-          {[860, 900, 940].map((x, i) => (
-            <g key={x} style={{ animationDelay: `${-i * 0.8}s` }}>
-              <rect x={x} y={300 + i * 30} width="14" height={480 - i * 30} rx="6" />
-              {[0, 1, 2, 3, 4].map((k) => (
-                <rect key={k} x={x - 2} y={360 + i * 30 + k * 90} width="18" height="4" rx="2" className="knot" />
-              ))}
-              <path d={`M${x + 14},${380 + i * 30} q40,-20 70,-6 q-40,6 -70,6 z`} className="leaf" />
-            </g>
-          ))}
-        </g>
-        {/* lanterne de pierre */}
-        <g className="ws-lantern">
-          <rect x="120" y="640" width="60" height="14" rx="3" />
-          <rect x="138" y="600" width="24" height="40" rx="3" />
-          <path d="M104,600 L196,600 L176,570 L124,570 Z" />
-          <rect x="132" y="575" width="36" height="22" className="glow" />
-          <path d="M114,570 L186,570 L150,540 Z" />
-          <rect x="134" y="654" width="32" height="70" rx="4" />
-          <rect x="110" y="720" width="80" height="14" rx="4" />
-        </g>
-        <ellipse cx="520" cy="860" rx="440" ry="110" fill="url(#ws-pond3)" />
-        <g className="ws-lily">
-          <path d="M300,850 a34,18 0 1 0 0.1,0 z" />
-          <path d="M700,890 a40,20 0 1 0 0.1,0 z" />
-          <circle cx="702" cy="880" r="8" className="flower" />
-        </g>
-        <g className="ws-koi">
-          <g className="k1">
-            <ellipse cx="0" cy="0" rx="34" ry="11" />
-            <path d="M-34,0 l-16,-10 v20 z" />
-            <circle cx="10" cy="-2" r="5" className="spot" />
-          </g>
-          <g className="k2">
-            <ellipse cx="0" cy="0" rx="28" ry="9" />
-            <path d="M-28,0 l-14,-8 v16 z" />
-            <circle cx="-4" cy="1" r="4" className="spot" />
-          </g>
-        </g>
-        <g className="ws-ripples z">
-          {[0, 1].map((i) => (
-            <ellipse key={i} cx="440" cy="840" rx="50" ry="12" style={{ animationDelay: `${i * 1.6}s` }} />
-          ))}
-        </g>
-        {/* branche de cerisier */}
-        <g className="ws-sakura">
-          <path d="M-20,120 C140,120 260,170 380,260 M200,150 C240,110 280,100 320,104 M300,215 C330,250 340,290 336,330" />
-          {[
-            [140, 130],
-            [210, 150],
-            [250, 112],
-            [300, 104],
-            [330, 230],
-            [380, 262],
-            [336, 320],
-            [180, 108],
-            [270, 180],
-          ].map(([x, y], i) => (
-            <g key={i} transform={`translate(${x} ${y})`} className="bloom">
-              {[0, 72, 144, 216, 288].map((a) => (
-                <ellipse key={a} cx="0" cy="-9" rx="6" ry="9" transform={`rotate(${a})`} />
-              ))}
-              <circle r="4" className="heart" />
-            </g>
-          ))}
-        </g>
-      </svg>
-      <div className="ws-petals">
-        {PETALS.map((p, i) => (
-          <i key={i} style={{ left: `${p.x}%`, width: p.s, height: p.s * 0.7, animationDuration: `${p.d}s`, animationDelay: `${p.t}s`, '--r': `${p.r}deg` } as CSSProperties} />
-        ))}
-      </div>
-    </>
-  );
-}
-
 export function WaterBackdrop({ scene }: { scene: WaterScene }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.querySelector<HTMLElement>('.backdrop') || document.body), []);
   if (!host) return null;
   return createPortal(
     <div className={`ws ws-${scene}`} aria-hidden="true">
-      {scene === 'lagon' ? <Lagon /> : scene === 'source' ? <Source /> : <Zen />}
+      {scene === 'lagon' ? <Lagon /> : <Source />}
     </div>,
     host,
   );
@@ -252,7 +155,6 @@ export function WaterBackdrop({ scene }: { scene: WaterScene }) {
 const SCENES: { id: WaterScene; label: string; Icon: typeof Waves }[] = [
   { id: 'lagon', label: 'Lagon', Icon: Waves },
   { id: 'source', label: 'Source', Icon: Mountain },
-  { id: 'zen', label: 'Jardin', Icon: Flower2 },
 ];
 export function ScenePicker({ scene }: { scene: WaterScene }) {
   return (
